@@ -1,0 +1,351 @@
+# Architecture
+
+How Second Brain is put together and why. [Product](product.md) says what it is for its user, and the [MVP plan](plans/mvp.md) says what gets built in which order; this document says what shape it has.
+
+> Status: design. No code yet. Items marked **verify** rest on documentation that was not checked first-hand and must be confirmed when implemented.
+
+## Goals and constraints
+
+- **Two jobs, one codebase.** It is a portfolio piece that interviewers read, and a tool its owner uses every day on real notes. Every choice has to hold for both.
+- **Single user.** One owner. No sign-up, no user table, no multi-tenancy.
+- **Sovereignty.** French model provider (Mistral), French host (Scaleway). Real notes never enter this repository.
+- **Notes are data, never instructions.** Enforced in prompts, in the answering graph and in the eval suite.
+- **Small enough to explain.** One process, one database, one VM.
+
+## Decisions
+
+| Topic | Decision | Main reason |
+|---|---|---|
+| Source of truth | Postgres. Markdown folders are a one-way import. | Fits API and MCP capture; no file sync to get wrong. |
+| Note lifecycle | Editable, with full version history | Real use needs edits; history lets agent changes be undone in v2. |
+| Indexing | Inline in the capture request | A note is searchable when the call returns. |
+| AI titles | Generated for every note by a background job; the human title is kept separately | Quick captures have no useful title, and titles drive retrieval. Capture never waits for it. |
+| Background work | A Postgres-backed job table, worked by a loop inside the app process | Needed for AI titles; no extra service to run. |
+| Database access | SQLAlchemy 2 + Alembic; hand-written SQL for retrieval | Standard stack, while the FTS, vector and RRF queries stay readable. |
+| Models | Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions) | One model vendor; prepaid credits cap spend. |
+| Chunk text | Note title and heading path are embedded and indexed with each chunk | A section like "Decision" means nothing without its note's topic. |
+| Reranking | A small local cross-encoder after fusion, no LLM call | Better top results, and a relevance score to refuse on, at no per-question cost. |
+| Query understanding | Callers may pass filters; an LLM analysis step runs only when asked to | Agents already understand the question; the web page needs help with "last week". |
+| Answers | Statements, each with citations and a quote verified against the source | Every claim can be checked; unsupported claims are dropped. |
+| Refusal | Relevance floor, then model abstention, then validation | The system says "not found" rather than guess. |
+| Conversation | `ask` is single-shot | Agents hold their own conversation; real multi-turn is v2. |
+| Hosting | One Scaleway Instance running docker compose, per deployment | Same compose file as local development. |
+| Auth | Owner password login (session cookie) plus revocable API tokens | Real notes on the public internet need real auth, without a user system. |
+| MCP | Streamable HTTP mounted in the app, with OAuth | Reachable from Claude on any device, including the phone. |
+| Public demo | Separate deployment on the demo vault: search and ask only, rate-limited | Shows the product without exposing a write surface or the bill. |
+
+## System overview
+
+```mermaid
+flowchart LR
+    browser[Web page] -->|session cookie| caddy
+    claude[Claude and other agents] -->|OAuth or API token| caddy
+    caddy[Caddy, HTTPS] --> app
+
+    subgraph app[FastAPI app, one process]
+        api[REST routers]
+        mcp[MCP server at /mcp]
+        auth[Auth: login, tokens, OAuth]
+        services[Service layer]
+        api --> services
+        mcp --> services
+    end
+
+    services --> pg[(Postgres: notes, versions, chunks, FTS, pgvector)]
+    services --> providers[Provider interface]
+    providers --> mistral[Mistral API]
+```
+
+The REST API and the MCP server are two thin adapters over the same service layer. Neither contains logic of its own, so a behaviour tested through one holds for the other.
+
+## Code layout
+
+```
+src/second_brain/
+  config.py        settings from environment (pydantic-settings)
+  db/              engine, ORM models, session handling
+  schemas/         Pydantic request, response and answer models
+  services/
+    notes.py       capture, edit, delete, restore, version history
+    titling.py     AI title generation and re-indexing
+    jobs.py        job table, worker loop, retries
+    chunking.py    markdown-heading chunker with a size cap
+    retrieval.py   fts, vector and hybrid search with filters (raw SQL)
+    rerank.py      local cross-encoder
+    query_plan.py  the QueryPlan model and the LLM analysis step
+    answering.py   the LangGraph graph and answer validation
+    importer.py    one-way markdown folder import
+  providers/
+    base.py        ChatModel and Embedder protocols
+    mistral.py     the only module that imports the Mistral SDK
+    fake.py        deterministic fakes for tests and CI
+  auth/            password check, sessions, API tokens, OAuth server
+  api/             FastAPI routers and dependencies
+  mcp/             MCP tool definitions
+  web/             the static page
+  evals/           golden set runner and metrics
+  cli.py           import, re-embed, create-token, set-password
+migrations/        Alembic
+demo_vault/        invented notes
+```
+
+Dependency rule: `api` and `mcp` depend on `services`; `services` depend on `db` and `providers.base`; nothing outside `providers/mistral.py` imports a provider SDK.
+
+## Data model
+
+```
+notes            id, title, ai_title, content, tags[], content_hash, kind, source,
+                 source_path, source_url, version, created_at, updated_at, deleted_at
+jobs             id, kind, note_id, status, attempts, run_after, last_error,
+                 created_at
+note_versions    id, note_id, version, title, content, tags[], content_hash,
+                 author, created_at
+chunks           id, note_id, ordinal, title, heading_path, text,
+                 tsv (generated tsvector), embedding vector(1024), embedding_model
+api_tokens       id, name, token_hash, scopes[], created_at, last_used_at, revoked_at
+oauth_clients    id, name, redirect_uris[], created_at
+oauth_grants     id, client_id, code_hash / access_hash / refresh_hash, scopes[],
+                 expires_at, revoked_at
+usage_counters   day, kind, count, tokens          (demo rate and spend limits)
+app_meta         key, value                        (embedding model and dimension)
+```
+
+- `notes` holds the current state. Every write appends the new state to `note_versions`, with `author` recording who made it (`owner`, `import`, or an MCP client name).
+- `title` is the human title and may be empty. `ai_title` is generated. It is derived data, like an embedding: changing it does not create a version.
+- `kind` is `thought`, `note` or `link`. A link note stores its URL in `source_url` and the owner's comment as content; the page is not fetched in the MVP.
+- Only the current version is chunked and indexed. History is readable and restorable, not searchable.
+- Restoring a version is a new write, so history is append-only.
+- Delete is a soft delete (`deleted_at`) that removes the chunks. A CLI command purges for real.
+- `tsv` is a generated column, so the full-text index can never drift from the text. It is weighted: title highest, heading path next, body last. The note title is copied onto each chunk row for this; chunks are rewritten on every note write, so the copy cannot go stale.
+- `app_meta` records the embedding model and dimension the vault was indexed with. On startup the app compares them with config and refuses to serve vector search on a mismatch until `sb reembed` has run.
+
+## Capture and indexing
+
+1. Validate the request; compute the content hash. An unchanged note is a no-op.
+2. Chunk the markdown by heading, with a size cap.
+3. Embed all chunks in one batched call. This happens before the database transaction opens, so no transaction is held across a network call.
+4. In one transaction: write the note, append the version, replace the chunks.
+
+If the embedding call fails, the request fails with a 503 and nothing is stored. This is the accepted cost of inline indexing: capture depends on the provider being up. The web page keeps the text in the box so nothing is lost.
+
+Editing a note runs the same path. Import is the same path too, keyed by `source_path` so re-importing a changed file creates a new version rather than a duplicate note.
+
+The same transaction enqueues a titling job.
+
+## AI titles and background jobs
+
+Capture indexes the note at once, using the human title if there is one and the first line otherwise. A background job then gives it an AI title:
+
+1. One small chat call reads the note and returns structured output with a single field: a title of at most 80 characters.
+2. The title is cleaned: no markdown, no URLs, one line.
+3. `notes.ai_title` and the title text on the note's chunks are updated, and the chunks are re-embedded, since the title is part of the embedded text.
+
+The text indexed with each chunk is the human title, the AI title and the heading path together.
+
+Every note is embedded twice as a result, once at capture and once after titling. At this scale that is a fraction of a cent per note, and it keeps the note searchable immediately.
+
+Jobs live in a `jobs` table. A loop inside the app process claims them with `SELECT ... FOR UPDATE SKIP LOCKED`, retries failures with a backoff, and gives up after a few attempts, leaving the note as captured. Editing a note's content enqueues a new titling job; a pending job for the same note is reused instead of duplicated.
+
+This is the one place where a model reads a note outside of answering a question, so the same rule applies: the note is delimited as untrusted, the model has no tools, and the only thing it can produce is a short title. The injection notes in the demo vault are checked here as well.
+
+In the benchmark, AI titles are cached in the repo by content hash like embeddings, so CI stays deterministic, and retrieval is reported with and without them.
+
+## RAG pipeline
+
+The pipeline has to serve four kinds of question: fact lookup, synthesis across notes, time-based ("what did I capture last week?") and lists ("all notes tagged interview"). Similarity search alone handles only the first two, which is why there is a query plan in front of it.
+
+```mermaid
+flowchart TD
+    q[Question, optional filters] --> a{Analysis requested?}
+    a -->|yes| analyze[analyze: LLM builds the query plan]
+    a -->|no| plan[Plan built from the caller's parameters]
+    analyze --> intent{Intent}
+    plan --> intent
+    intent -->|list| list[Filtered SQL query, complete result, no generation]
+    intent -->|answer| retrieve[retrieve: FTS + vector, filtered, fused with RRF]
+    retrieve --> rerank[rerank: local cross-encoder]
+    rerank --> floor{Best score above the floor?}
+    floor -->|no| nf[Not found]
+    floor -->|yes| generate[generate: statements with citations and quotes]
+    generate --> validate{validate}
+    validate -->|ok| ans[Answer]
+    validate -->|fail, first time| generate
+    validate -->|nothing valid left| nf
+```
+
+### Chunking
+
+- Split on markdown headings. A section longer than the size cap is split again at paragraph boundaries. No overlap.
+- The cap is about 400 tokens. The exact value is tuned on the benchmark, but it is bounded by the reranker, whose small models read at most 512 tokens of question plus chunk.
+- A short note is a single chunk, so short notes are always retrieved whole.
+- The text that is embedded is `titles > heading path`, a blank line, then the chunk, where titles are the human and AI titles. The stored `text` is the raw chunk, used for display and for quote checking.
+
+### Query plan
+
+Everything downstream works from one structure:
+
+```
+QueryPlan  search_text, date_from, date_to, tags[], intent (answer | list)
+```
+
+There are two ways to get one:
+
+- **From the caller.** `ask` and `search` accept `from`, `to` and `tags`. An agent calling over MCP understands the question already and fills these in itself. No extra model call.
+- **From the analysis step.** When the request sets `analyze: true`, which the web page does, a small chat call turns the typed question into a plan using structured output. It is given today's date and the owner's time zone so "last week" resolves correctly.
+
+The analysis step reads only the question, never note text, so a note cannot influence it.
+
+A date range matches a note that was created or updated inside it.
+
+### List intent
+
+A list question is a database query, not a generation task. The plan's filters, plus its search text as a full-text condition when present, run as SQL and return the complete, paginated set of matching notes with a total count. No chat call is made. The same query backs `GET /notes` and the MCP `list_notes` tool.
+
+### Retrieval
+
+One function, `search(plan, mode, k)`, with switchable modes:
+
+- **fts**: the question's terms joined with OR against the weighted `tsv`, ranked with `ts_rank_cd`. OR matters: a natural-language question under AND semantics matches nothing.
+- **vector**: cosine distance (`<=>`) against `embedding`.
+- **hybrid**: Reciprocal Rank Fusion over the top 50 of each list, `score = Σ 1 / (60 + rank)`.
+- **hybrid + rerank**: the fused top 40 rescored by the cross-encoder.
+
+All of it is plain SQL in `retrieval.py`. Filters from the plan are applied inside both queries, before ranking. Vector search uses the HNSW index when unfiltered and an exact scan over the filtered rows otherwise, since approximate indexes can under-return behind a filter and the filtered set is small. **Verify** against the pgvector version in use.
+
+The embedder exposes `embed_documents` and `embed_query` separately. Mistral treats both the same, but some models expect an instruction in front of queries, and the v2 provider comparison needs that seam.
+
+### Reranking
+
+A small cross-encoder runs in the app process on CPU through ONNX. It scores each of the 40 fused candidates against the question and keeps the best 8, with at most 3 chunks from any one note so a long note cannot crowd out the others.
+
+It makes no API call, so it costs nothing per question, sends note text nowhere, and is deterministic, which lets CI run and gate on it. The model weights are baked into the Docker image. The first model is English-only; the multilingual swap comes with the bilingual vault in v2.
+
+### Answering
+
+A LangGraph graph: **analyze** (optional) **→ retrieve → rerank → generate → validate**, with "not found" as an explicit outcome.
+
+`generate` returns structured output:
+
+```
+Answer     outcome (answered | not_answerable), statements[]
+Statement  text, citations[]
+Citation   chunk_id, quote
+```
+
+Retrieved chunks are placed in the prompt inside delimiters and labelled as untrusted content. The graph has no tools, so even a successful injection can only produce a wrong answer, and the guards below and the injection evals exist to catch that.
+
+### Guards against invented answers
+
+No pipeline can promise zero hallucination. This one stacks four checks and measures what gets through.
+
+1. **Relevance floor.** If no chunk clears a minimum reranker score, the answer is "not found" and the chat model is never called. The floor is tuned on the unanswerable questions in the golden set.
+2. **Abstention.** The model can return `not_answerable` instead of statements.
+3. **Citations.** Every statement must cite at least one chunk, and it must be one of the chunks the model was given.
+4. **Verified quotes.** Every citation carries an exact quote, checked by string match against the chunk's stored text after normalising whitespace, case and typographic quotes. Quotes below a minimum length are rejected.
+
+On a validation failure the model gets one retry with the errors. After that, statements that still fail are dropped and the answer is marked partial; if none survive, the answer is "not found".
+
+A verified quote proves the source says those words. It does not prove the statement follows from them; that is the job of the faithfulness judge in v2.
+
+### Model calls per question
+
+| Path | Chat calls |
+|---|---|
+| Agent over MCP, answer | 1 (2 on a retry) |
+| Web page, answer | 2 (3 on a retry) |
+| List question | 0 from an agent, 1 from the web page |
+| Stopped by the relevance floor | 0 from an agent, 1 from the web page |
+
+Plus one embedding call for the question whenever vector search runs. Capture costs one chat call (the title) and two embedding calls per note.
+
+### Known limits
+
+- Synthesis is bounded by the 8 chunks the model reads. A very broad question gets an answer from the best 8, not from everything.
+- Questions that need two lookups in sequence ("who did I meet at the event I went to after the Paris trip?") are not handled.
+- Counts and exhaustive lists are only reliable through list intent.
+
+## Providers
+
+| Role | Model | Notes |
+|---|---|---|
+| Chat | A Mistral small-tier model, name set in config | Needs structured output. |
+| Embeddings | `mistral-embed`, 1024 dimensions | **Verify** dimension and context length before the first migration. |
+| Reranker | A small ONNX cross-encoder, name set in config | Local, not a Mistral model. **Verify** the model choice and its latency on the target Instance. |
+| Speech (v2) | Voxtral | Same provider module. |
+
+Billing is prepaid pay-as-you-go, with no monthly plan. Requests fail with HTTP 402 when the balance reaches zero, which makes the credit balance a hard ceiling on spend. **Verify** Mistral's data-retention terms for API traffic before importing real notes.
+
+Scaleway Generative APIs is the planned second provider in v2 (`qwen3-embedding-8b`, which also works at 1024 dimensions, so comparing it needs a re-embed and no schema change). Background and the full comparison are in the embedding options write-up shared during design.
+
+## Authentication
+
+Three ways in, one owner behind all of them.
+
+| Caller | Mechanism |
+|---|---|
+| Web page | Password login, then a signed, `HttpOnly`, `Secure`, `SameSite=Lax` session cookie. The password hash (argon2) lives in the environment. |
+| Scripts, Claude Code | `Authorization: Bearer` API token. Stored hashed, named, scoped, revocable, with last-used time. |
+| Claude connectors and other remote agents | OAuth 2.1 authorization code with PKCE. |
+
+Every route requires authentication except health, login and the OAuth metadata endpoints. Login is rate-limited.
+
+Scopes are `notes:read` and `notes:write`, shared by API tokens and OAuth grants.
+
+### OAuth for MCP
+
+The app is both the resource server and its own authorization server:
+
+- Discovery: `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+- `/oauth/register`: dynamic client registration.
+- `/oauth/authorize`: requires an owner session, then shows a consent screen naming the client and scopes.
+- `/oauth/token`: PKCE (S256) code exchange; short-lived access tokens; rotating refresh tokens.
+
+Tokens are stored hashed and can be revoked from the web page. The Python MCP SDK's authorization support is used rather than hand-rolled flows. **Verify** the current MCP authorization spec and SDK interfaces at implementation time; this is the least settled part of the design and the largest single piece of MVP work added during design.
+
+## MCP server
+
+Mounted at `/mcp` over streamable HTTP, stateless. Tools: `search`, `ask`, `list_notes`, `capture`, `get_note`. `capture` needs `notes:write`; the others need `notes:read`.
+
+`search`, `ask` and `list_notes` take date and tag filters, and their descriptions tell the agent to fill them in from the user's question. The MCP path never runs the analysis step.
+
+Tool results contain note text. They are returned in a structure that separates note content from metadata, so a client can tell which part is untrusted.
+
+## Deployment
+
+Two deployments of the same image, each a Scaleway Instance running docker compose:
+
+| | Personal | Public demo |
+|---|---|---|
+| Data | Real notes | Demo vault only |
+| `APP_MODE` | `personal` | `demo` |
+| Access | Owner only | Anonymous search and ask |
+| Writes | Yes | Disabled: no capture, edit, tokens or OAuth |
+| Background jobs | Yes | Off; the demo vault is loaded with its titles already generated |
+
+Compose services: Caddy (HTTPS), the app, Postgres with pgvector.
+
+Backups for the personal instance: a nightly `pg_dump` to Scaleway Object Storage, plus volume snapshots. A restore is tested before real notes are trusted to it.
+
+Demo limits, enforced in the app through `usage_counters`: a per-IP rate limit and a global daily budget of model calls, after which `ask` returns a clear "demo budget reached" message. The Mistral prepaid balance is the final backstop, and the demo uses its own API key.
+
+The personal instance is deployed by hand at the end of the MVP. Terraform and the public demo follow in v2.
+
+## Testing and evals
+
+- Tests run against a real Postgres. Only the chat and embedding calls are faked.
+- The fake embedder is deterministic (derived from a hash of the text), so retrieval tests are stable.
+- Retrieval evals in CI use real embeddings cached in the repo, keyed by content hash and model name. CI needs no API key and the numbers are reproducible. At 1024 dimensions the cache for the demo vault is a few megabytes.
+- The reranker is local and deterministic, so it runs in CI as a fourth retrieval mode.
+- The golden set covers six question types: identifier, paraphrase, distractor, time-based, list and unanswerable.
+- CI gates on two numbers, with thresholds set from the first real run: Recall@5 for hybrid + rerank, and the rate at which unanswerable questions get past the relevance floor.
+- Evals that need a live model run on demand: query-plan accuracy (against expected plans, with a fixed "today"), the share of statements whose quotes verify, and the share of unanswerable questions that still get an answer end to end.
+
+## Risks and open points
+
+- **OAuth scope.** It is the piece most likely to overrun. API-token auth on `/mcp` ships first so the MCP server is usable before OAuth is finished.
+- **Capture depends on Mistral being up**, because the first embedding is inline. Accepted for the MVP. The job table now exists, so moving that embedding into a job is a small change if it hurts in daily use.
+- **AI titles can be wrong or bland.** A poor title is embedded with every chunk of its note. The with-and-without benchmark shows whether titles help on balance, and the owner can edit any title.
+- **Quote checking will cost some answers.** A model that paraphrases instead of quoting fails validation, so some answerable questions will come back partial or "not found". The on-demand evals measure this; if the rate is too high, the fallback is per-statement citations without quotes.
+- **Reranker on a small VM.** It adds memory and CPU time to every question. Latency is measured on the real Instance before the size is fixed.
+- **Unverified facts**, each marked above: `mistral-embed` dimension, Mistral retention terms, MCP authorization details, the reranker model, filtered vector search behaviour.
+- **One VM, no redundancy.** Acceptable for one user; the backup and restore drill is what makes it safe.

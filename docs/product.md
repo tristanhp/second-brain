@@ -1,0 +1,64 @@
+# Product
+
+What Second Brain is for its user. The [architecture](architecture.md) says how it is built; the [MVP plan](plans/mvp.md) says in what order.
+
+## The promise
+
+Put anything in with one gesture. Get it back as an answer you can check.
+
+Two moments have to be excellent. Everything else stays plain.
+
+1. **Fast capture.** Open, type or paste, done. Nothing to fill in and nothing to organise.
+2. **A checked answer.** Ask a question and get statements with numbered sources that open on the exact quote.
+
+## What goes in
+
+| Kind | Example | In the MVP |
+|---|---|---|
+| Quick thought | Two lines typed on the phone | Captured as is. No title needed. |
+| Working note | Markdown written at the desk: decisions, learning, interview prep | Typed or pasted into the capture box, or uploaded as a `.md` file. |
+| Link | A URL and why it matters | The link and your comment are stored. The page itself is not fetched until v2. |
+| Meeting or person | Who said what, follow-ups | An ordinary note. People become first-class in v2. |
+
+## No organising
+
+There are no folders and no required fields. Tags are optional. Finding things is the system's job, through search and questions. PARA classification, links between notes and task extraction arrive with the agent in v2.
+
+## AI titles
+
+A quick capture rarely has a useful title, and a note is found largely through its title. So after every capture, a background step has the model write one.
+
+- Every note gets an **AI title**: a specific, descriptive phrase naming the topic and the key fact, at most 80 characters, in the note's language. "idea for tmrw" becomes "Use prepaid Mistral credits as the demo spend cap".
+- A note can also have a **human title**, if you typed one or the uploaded file starts with a heading. It is never overwritten.
+- What you see: your title when there is one, otherwise the AI title with a small marker. You can edit either.
+- What search uses: both.
+- Capture does not wait for it. The note is saved and searchable at once under its first line, and the AI title appears a few seconds later. If the model is unavailable, the note stays as it is and the title is retried.
+- Editing a note's content refreshes its AI title.
+
+The MVP generates a title and nothing else. A one-line summary, the questions a note answers, tags and people are v2.
+
+The benchmark measures retrieval with and without AI titles, so the README shows whether the idea pays off.
+
+## The web page
+
+For the owner, on a phone first.
+
+- **Top:** the capture box. Multi-line, accepts pasted text, a URL, or a `.md` file. If saving fails, the text stays in the box.
+- **Below:** the timeline, newest first. Each entry shows the title, the first lines, the date and the kind of capture.
+- **Ask** is one tap away at the top. An answer is a list of statements with numbered markers; tapping one opens the source note at the highlighted quote. List questions return notes, not prose.
+- **A note** opens to its content, an edit button and its version history, with restore.
+- **Settings:** API tokens and connected apps, each revocable.
+
+It installs to the phone's home screen. There is no build step and no framework.
+
+## Inside Claude
+
+The MCP server is the surface for agents. Connected to Claude, the second brain can be searched, asked and added to from any conversation, on any device. This is also where multi-turn conversation happens in the MVP, because Claude holds the thread.
+
+## The public demo
+
+A separate instance on an invented vault. Visitors can search and ask, with limits; they cannot capture. It exists so an interviewer can try the checked-answer moment in thirty seconds.
+
+## Not in the MVP
+
+Voice capture, fetching the content of links, summaries and auto-tags, suggestions that need approval, tasks and Cockpit, conversation on the web page, French and English mixed content, the tree view. All are in [v2](plans/v2.md).
