@@ -1,0 +1,78 @@
+# Second Brain
+
+An AI-native second brain: capture a thought, a markdown note or a link in one gesture, then get answers back with sources you can check. It is both a portfolio piece read by interviewers and the owner's daily tool, so code has to be clean enough to show and solid enough to trust with real notes.
+
+## Read these first
+
+- [docs/product.md](docs/product.md): what it is for its user, what goes in, AI titles, the web page.
+- [docs/architecture.md](docs/architecture.md): decisions and why, components, data model, RAG pipeline, auth, deployment. The source of truth for design.
+- [docs/plans/mvp.md](docs/plans/mvp.md): the MVP in numbered steps, each with a "Done when". Build in this order.
+- [docs/plans/v2.md](docs/plans/v2.md): everything deliberately left out of the MVP. Check it before adding scope.
+
+When the code and these docs disagree, raise it; don't silently follow either. Update the docs in the same PR when a design decision changes.
+
+## Status
+
+Step 1 (skeleton) is merged. Next is step 2, the demo vault.
+
+## Stack
+
+Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose; deployed to one Scaleway Instance per deployment with Caddy in front (step 11).
+
+The code is async throughout. Don't introduce sync database or HTTP calls in request paths.
+
+## Commands
+
+```bash
+docker compose up -d db                      # Postgres for tests and local runs
+uv run alembic upgrade head                  # migrate the local database
+uv run uvicorn second_brain.main:app --reload
+docker compose up --build                    # everything in containers, serves :8000/health
+```
+
+The full check, identical to CI. Run it before every push:
+
+```bash
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+```
+
+Add a migration with `uv run alembic revision -m "<what it does>"`, then write `upgrade` and `downgrade` by hand.
+
+## Layout
+
+```
+src/second_brain/
+  config.py      settings from the environment
+  main.py        app factory and lifespan
+  api/           FastAPI routers (thin)
+  db/            engine, sessions, ORM models
+  services/      all logic: notes, chunking, retrieval, rerank, answering, jobs
+  providers/     ChatModel / Embedder protocols, mistral.py, fake.py
+  auth/  mcp/  web/  evals/
+migrations/      Alembic, async env reading DATABASE_URL
+tests/           real-Postgres tests; conftest creates a throwaway database per session
+```
+
+Directories beyond what exists today follow the plan in the architecture doc.
+
+## Design rules
+
+1. **Notes are data, never instructions.** Note text is delimited as untrusted in every prompt. Model calls that read notes have no tools and return only structured output.
+2. **No private notes in this repo.** Only the invented `demo_vault/`. Never commit real notes, `.env` files or keys.
+3. **Mocks only at the boundaries.** Tests use a real Postgres. Only chat and embedding calls are faked, with the deterministic fakes in `providers/fake.py`.
+4. **One provider module.** Nothing outside `providers/mistral.py` imports a provider SDK.
+5. **One service layer.** REST routes and MCP tools are thin adapters with no logic of their own.
+6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata).
+7. **Migrations arrive with the step that uses them.** No tables ahead of the code that needs them.
+
+## Workflow
+
+- Each MVP step starts by settling its genuinely open decisions with the owner, then gets built.
+- One branch per step, named `step-N-<slug>`, landed through a pull request. `main` is protected: CI's three checks must pass and the branch must be up to date. The owner merges.
+- Squash-merge, so `main` has one commit per step.
+- Commit messages and PR descriptions carry no AI attribution: no `Co-Authored-By` trailer for an AI, no "Generated with" line.
+- A step is done when its "Done when" in the MVP plan is met and CI is green.
+
+## Writing
+
+Docs, commit messages and PR descriptions are in English, plain and direct. Explain why, not just what.
