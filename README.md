@@ -2,7 +2,41 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: planning. No code yet.
+> Status: building the MVP. Step 1 (skeleton) is in place.
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/) and Docker.
+
+Run everything (Postgres, migrations, app) in containers:
+
+```bash
+docker compose up --build
+```
+
+The app serves http://127.0.0.1:8000/health.
+
+Or run only Postgres in a container and the app on the host, with reload:
+
+```bash
+docker compose up -d db
+```
+
+```bash
+uv run alembic upgrade head
+```
+
+```bash
+uv run uvicorn second_brain.main:app --reload
+```
+
+Checks, as run in CI:
+
+```bash
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+```
+
+Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end.
 
 ## Design
 
