@@ -59,15 +59,18 @@ Done when: `docker compose up` serves the health endpoint and CI is green.
 
 ### 2. Demo vault
 
-- About 150–200 invented English markdown notes, organised by PARA (Projects, Areas, Resources, Archives).
+- About 150–200 invented English markdown notes from one fictional owner's year, organised by PARA (Projects, Areas, Resources, Archives) plus an inbox.
+- Metadata in optional YAML frontmatter, the same format the importer reads from real notes.
 - Deliberate hard cases so the benchmark can discriminate:
   - exact identifiers, codes and rare names (where FTS should win),
   - paraphrased questions with no shared vocabulary (where vectors should win),
   - near-duplicate notes that act as distractors,
   - a few notes containing prompt-injection attempts,
   - untitled quick thoughts and link notes, so AI titles have something to prove.
+- A seeded golden set of questions written alongside the traps, with "today" fixed at 2026-11-20.
+- A test that checks every note's format and the golden set against the files.
 
-Done when: the vault is committed under `demo_vault/`.
+Done when: the vault and the golden set are committed under `demo_vault/` and `evals/`, and the test passes in CI.
 
 ### 3. Capture, indexing and versions
 
@@ -81,7 +84,7 @@ Done when: the vault is committed under `demo_vault/`.
 - Re-capturing an unchanged note is a no-op (content hash).
 - `PUT /notes/{id}` edits and re-indexes; `DELETE` soft-deletes.
 - Every write appends to `note_versions`. `GET /notes/{id}/versions` lists them and a restore endpoint brings one back as a new version.
-- `sb import <folder>` loads a markdown folder one-way through the same path, keyed by file path.
+- `sb import <folder>` loads a markdown folder one-way through the same path, keyed by file path, reading the frontmatter format in [demo vault](../demo-vault.md#note-format).
 
 Done when: the demo vault imports with one command, every chunk has both indexes populated, and an edit followed by a restore returns the original content and search results.
 

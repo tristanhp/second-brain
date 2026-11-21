@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Step 1 (skeleton) is in place.
+> Status: building the MVP. Step 1 (skeleton) and step 2 (demo vault) are in place.
 
 ## Development
 
@@ -49,4 +49,4 @@ Models come from the Mistral API; hosting is on Scaleway.
 
 ## Data
 
-The public repo only ever contains an invented demo vault, used for the demo and the eval set. Real notes live only in the database of a private instance and are never committed here.
+The public repo only ever contains an invented [demo vault](docs/demo-vault.md), used for the demo and the eval set. Real notes live only in the database of a private instance and are never committed here.
