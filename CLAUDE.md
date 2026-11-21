@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Step 1 (skeleton) is merged. Next is step 2, the demo vault.
+Steps 1 (skeleton) and 2 (demo vault) are merged. Next is step 3, capture, indexing and versions.
 
 ## Stack
 
@@ -51,7 +51,11 @@ src/second_brain/
   auth/  mcp/  web/  evals/
 migrations/      Alembic, async env reading DATABASE_URL
 tests/           real-Postgres tests; conftest creates a throwaway database per session
+demo_vault/      157 invented notes; format and traps in docs/demo-vault.md
+evals/           golden.yaml: questions with expected notes, checked by tests/test_demo_vault.py
 ```
+
+When a demo note changes, run `uv run pytest tests/test_demo_vault.py`: the golden set is checked against the files.
 
 Directories beyond what exists today follow the plan in the architecture doc.
 

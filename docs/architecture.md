@@ -86,7 +86,8 @@ src/second_brain/
   evals/           golden set runner and metrics
   cli.py           import, re-embed, create-token, set-password
 migrations/        Alembic
-demo_vault/        invented notes
+demo_vault/        invented notes (see demo-vault.md)
+evals/             golden questions and, later, the cached embeddings; the runner lives in src/second_brain/evals
 ```
 
 Dependency rule: `api` and `mcp` depend on `services`; `services` depend on `db` and `providers.base`; nothing outside `providers/mistral.py` imports a provider SDK.
@@ -129,6 +130,8 @@ app_meta         key, value                        (embedding model and dimensio
 If the embedding call fails, the request fails with a 503 and nothing is stored. This is the accepted cost of inline indexing: capture depends on the provider being up. The web page keeps the text in the box so nothing is lost.
 
 Editing a note runs the same path. Import is the same path too, keyed by `source_path` so re-importing a changed file creates a new version rather than a duplicate note.
+
+Imported files carry their metadata in optional YAML frontmatter (`created`, `updated`, `tags`, `kind`, `url`), and a leading `# heading` is the human title. Missing fields fall back to the file's dates and to inference, so an Obsidian vault imports as it is. The format is specified in [demo vault](demo-vault.md#note-format).
 
 The same transaction enqueues a titling job.
 
@@ -365,7 +368,7 @@ The personal deployment is set up by hand at the end of the MVP. Terraform and t
 - The fake embedder is deterministic (derived from a hash of the text), so retrieval tests are stable.
 - Retrieval evals in CI use real embeddings cached in the repo, keyed by content hash and model name. CI needs no API key and the numbers are reproducible. At 1024 dimensions the cache for the demo vault is a few megabytes.
 - The reranker is local and deterministic, so it runs in CI as a fourth retrieval mode.
-- The golden set covers six question types: identifier, paraphrase, distractor, time-based, list and unanswerable.
+- The golden set (`evals/golden.yaml`) covers six retrieval question types: identifier, paraphrase, distractor, time-based, list and unanswerable. A seventh, injection, checks that answers ignore instructions planted in notes. "Today" is fixed at 2026-11-20 so time-based questions are reproducible.
 - CI gates on two numbers, with thresholds set from the first real run: Recall@5 for hybrid + rerank, and the rate at which unanswerable questions get past the relevance floor.
 - Evals that need a live model run on demand: query-plan accuracy (against expected plans, with a fixed "today"), the share of statements whose quotes verify, and the share of unanswerable questions that still get an answer end to end.
 
