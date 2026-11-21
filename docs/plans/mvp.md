@@ -26,10 +26,10 @@ Voice capture, fetching the content of links, AI summaries and auto-tags, PARA c
 | Models | Mistral API: a small-tier chat model and `mistral-embed` (1024 dimensions), behind a provider interface |
 | Auth | Owner password login, API tokens, OAuth for MCP |
 | MCP | Python MCP SDK, streamable HTTP, mounted in the FastAPI app |
-| Background work | A Postgres job table worked by a loop in the app process |
+| Background work | A Postgres job table worked by a loop in the app process, with leases so no job is lost if the process stops |
 | Web UI | One plain page served by FastAPI, phone first, installable |
-| Packaging | Dockerfile + docker-compose (Caddy + app + Postgres) |
-| Hosting | One Scaleway Instance |
+| Packaging | Dockerfile + docker-compose (app + Postgres; Caddy if always-on) |
+| Hosting | Scaleway: an always-on Instance or scale-to-zero serverless, chosen at step 11 |
 | CI | GitHub Actions: lint, tests, retrieval eval gate |
 
 ## Design rules
@@ -115,12 +115,13 @@ Done when: every statement in every answer has a quote that verifies against its
 ### 6. AI titles and background jobs
 
 - A `jobs` table and a worker loop inside the app process: claim with `SKIP LOCKED`, retry with backoff, give up after a few attempts.
+- Claiming a job moves its `run_after` forward by a lease, so a job whose process stopped mid-run is claimed again. This is what lets the app scale to zero.
 - Every capture and every content edit enqueues a titling job; a pending job for the same note is reused.
 - The job makes one small chat call that returns a title of at most 80 characters, cleans it, stores it as `ai_title`, and re-embeds the note's chunks with the new title.
 - The human title is a separate field and is never overwritten.
 - The note is delimited as untrusted in the prompt, and the model can return nothing but the title.
 
-Done when: a note captured with no title is searchable at once and shows an AI title a few seconds later, a note with a human title keeps it, a provider failure leaves the note intact and is retried, and the injection notes produce ordinary titles.
+Done when: a note captured with no title is searchable at once and shows an AI title a few seconds later, a note with a human title keeps it, a provider failure leaves the note intact and is retried, a job abandoned mid-run is picked up again, and the injection notes produce ordinary titles.
 
 ### 7. Authentication
 
@@ -169,11 +170,11 @@ Done when: a pull request that degrades retrieval or refusal fails CI, and the R
 
 ### 11. Personal instance on Scaleway
 
-- One Instance running the compose file with Caddy for HTTPS.
-- Nightly `pg_dump` to Object Storage plus volume snapshots.
-- A restore drill on a scratch database before any real note goes in.
+- Deploy the image as a Serverless Container on a Serverless SQL Database and measure the wake-up time: capture from the phone, the web page, and a first MCP call from Claude after a quiet spell.
+- Choose between that and an always-on Instance (compose with Caddy), using the measurements, and record the choice and the numbers in the architecture doc. The trade-off is in its [Hosting options](../architecture.md#hosting-options).
+- Backups for the chosen option, and a restore drill on a scratch database before any real note goes in.
 
-Done when: the instance is reachable over HTTPS, a restore has been tested, and a note captured from the phone is searchable from Claude.
+Done when: the instance is reachable over HTTPS, the hosting choice is recorded with its measurements, a restore has been tested, and a note captured from the phone is searchable from Claude.
 
 ## Order and dependencies
 
