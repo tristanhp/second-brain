@@ -17,7 +17,7 @@ Step 1 (skeleton) is merged. Next is step 2, the demo vault.
 
 ## Stack
 
-Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose; deployed to one Scaleway Instance per deployment with Caddy in front (step 11).
+Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose locally. Deployed on Scaleway at step 11, either an always-on Instance with Caddy or a scale-to-zero Serverless Container on Serverless SQL Database; the app must run unchanged on both.
 
 The code is async throughout. Don't introduce sync database or HTTP calls in request paths.
 
@@ -64,6 +64,7 @@ Directories beyond what exists today follow the plan in the architecture doc.
 5. **One service layer.** REST routes and MCP tools are thin adapters with no logic of their own.
 6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata).
 7. **Migrations arrive with the step that uses them.** No tables ahead of the code that needs them.
+8. **Nothing lives only in the process.** State goes in Postgres, jobs survive the process stopping, migrations never run at app startup, and idle database connections get closed. This keeps scale-to-zero hosting open.
 
 ## Workflow
 

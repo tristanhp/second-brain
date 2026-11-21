@@ -1,5 +1,5 @@
-# Local development and the single-Instance deployment share this file.
-# Caddy (HTTPS) is added in step 11.
+# Local development and the always-on hosting option share this file.
+# Caddy (HTTPS) is added in step 11 if that option is chosen.
 
 services:
   db:

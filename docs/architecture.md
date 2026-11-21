@@ -10,7 +10,7 @@ How Second Brain is put together and why. [Product](product.md) says what it is 
 - **Single user.** One owner. No sign-up, no user table, no multi-tenancy.
 - **Sovereignty.** French model provider (Mistral), French host (Scaleway). Real notes never enter this repository.
 - **Notes are data, never instructions.** Enforced in prompts, in the answering graph and in the eval suite.
-- **Small enough to explain.** One process, one database, one VM.
+- **Small enough to explain.** One process, one database. The same image runs on one VM or scaled to zero.
 
 ## Decisions
 
@@ -20,7 +20,7 @@ How Second Brain is put together and why. [Product](product.md) says what it is 
 | Note lifecycle | Editable, with full version history | Real use needs edits; history lets agent changes be undone in v2. |
 | Indexing | Inline in the capture request | A note is searchable when the call returns. |
 | AI titles | Generated for every note by a background job; the human title is kept separately | Quick captures have no useful title, and titles drive retrieval. Capture never waits for it. |
-| Background work | A Postgres-backed job table, worked by a loop inside the app process | Needed for AI titles; no extra service to run. |
+| Background work | A Postgres-backed job table, worked by a loop inside the app process whenever it is up | Needed for AI titles; no extra service to run, and nothing is lost if the process stops. |
 | Database access | SQLAlchemy 2 + Alembic; hand-written SQL for retrieval | Standard stack, while the FTS, vector and RRF queries stay readable. |
 | Models | Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions) | One model vendor; prepaid credits cap spend. |
 | Chunk text | Note title and heading path are embedded and indexed with each chunk | A section like "Decision" means nothing without its note's topic. |
@@ -29,7 +29,7 @@ How Second Brain is put together and why. [Product](product.md) says what it is 
 | Answers | Statements, each with citations and a quote verified against the source | Every claim can be checked; unsupported claims are dropped. |
 | Refusal | Relevance floor, then model abstention, then validation | The system says "not found" rather than guess. |
 | Conversation | `ask` is single-shot | Agents hold their own conversation; real multi-turn is v2. |
-| Hosting | One Scaleway Instance running docker compose, per deployment | Same compose file as local development. |
+| Hosting | Scaleway, either an always-on Instance or scale-to-zero serverless, chosen at step 11. The app is built to run unchanged on both. | Serverless could cut a fixed bill of about €10–12 a month to a few euros, at the cost of a wait on wake-up that has to be measured before choosing. |
 | Auth | Owner password login (session cookie) plus revocable API tokens | Real notes on the public internet need real auth, without a user system. |
 | MCP | Streamable HTTP mounted in the app, with OAuth | Reachable from Claude on any device, including the phone. |
 | Public demo | Separate deployment on the demo vault: search and ask only, rate-limited | Shows the product without exposing a write surface or the bill. |
@@ -40,7 +40,7 @@ How Second Brain is put together and why. [Product](product.md) says what it is 
 flowchart LR
     browser[Web page] -->|session cookie| caddy
     claude[Claude and other agents] -->|OAuth or API token| caddy
-    caddy[Caddy, HTTPS] --> app
+    caddy[HTTPS: Caddy or Scaleway's endpoint] --> app
 
     subgraph app[FastAPI app, one process]
         api[REST routers]
@@ -145,6 +145,8 @@ The text indexed with each chunk is the human title, the AI title and the headin
 Every note is embedded twice as a result, once at capture and once after titling. At this scale that is a fraction of a cent per note, and it keeps the note searchable immediately.
 
 Jobs live in a `jobs` table. A loop inside the app process claims them with `SELECT ... FOR UPDATE SKIP LOCKED`, retries failures with a backoff, and gives up after a few attempts, leaving the note as captured. Editing a note's content enqueues a new titling job; a pending job for the same note is reused instead of duplicated.
+
+The table is the queue and the loop is only its consumer, so a job outlives the process that should have run it. Claiming a job moves its `run_after` forward by a lease; a job whose process stopped mid-run is claimed again once the lease runs out. The loop starts with the app and runs while it is up, which is all the scale-to-zero option needs (see [Hosting options](#hosting-options)).
 
 This is the one place where a model reads a note outside of answering a question, so the same rule applies: the note is delimited as untrusted, the model has no tools, and the only thing it can produce is a short title. The injection notes in the demo vault are checked here as well.
 
@@ -270,7 +272,7 @@ Plus one embedding call for the question whenever vector search runs. Capture co
 |---|---|---|
 | Chat | A Mistral small-tier model, name set in config | Needs structured output. |
 | Embeddings | `mistral-embed`, 1024 dimensions | **Verify** dimension and context length before the first migration. |
-| Reranker | A small ONNX cross-encoder, name set in config | Local, not a Mistral model. **Verify** the model choice and its latency on the target Instance. |
+| Reranker | A small ONNX cross-encoder, name set in config | Local, not a Mistral model. **Verify** the model choice and its latency on the target host. |
 | Speech (v2) | Voxtral | Same provider module. |
 
 Billing is prepaid pay-as-you-go, with no monthly plan. Requests fail with HTTP 402 when the balance reaches zero, which makes the credit balance a hard ceiling on spend. **Verify** Mistral's data-retention terms for API traffic before importing real notes.
@@ -312,7 +314,36 @@ Tool results contain note text. They are returned in a structure that separates 
 
 ## Deployment
 
-Two deployments of the same image, each a Scaleway Instance running docker compose:
+### Hosting options
+
+Two shapes are possible on Scaleway, and the app is built so that either works without a code change. The choice is made at step 11, once the wake-up time has been measured on the real thing.
+
+| | Always-on | Scale to zero |
+|---|---|---|
+| App | An Instance (DEV1-S, 2 GB) running docker compose | A Serverless Container with a minimum scale of 0 |
+| Database | Postgres with pgvector, in the same compose file | Serverless SQL Database (Postgres, pgvector supported) with a minimum of 0 vCPU |
+| HTTPS | Caddy | Scaleway's endpoint, with the custom domain |
+| Backups | Nightly `pg_dump` to Object Storage, plus volume snapshots | Built-in backups kept 7 days, plus a weekly `pg_dump` to Object Storage from a scheduled job, so one copy lives outside the database service |
+| Cost | About €10–12 a month, fixed: the Instance and its public IPv4 address | About €1–5 a month, depending on use: the container likely stays in the free allowance, and the database bills storage plus at least 5 minutes of compute per wake |
+| First request after idle | Instant | Waits for the container to start, then for the database to wake. **Verify** how long. |
+
+Costs are Scaleway list prices in November 2026 and exclude Mistral.
+
+Mixing the two is ruled out. An always-on app keeps a serverless database awake through its connection pool, which costs more than either option, about €100 a month per vCPU.
+
+### What keeps the app serverless-ready
+
+These hold whichever option is chosen, so each is built in the step that needs it, not at step 11.
+
+- **No state in the process.** Sessions are signed cookies; OAuth grants and `usage_counters` live in Postgres; MCP is stateless. Any fresh container can serve any request.
+- **Jobs survive the process.** The job table is the queue and a lease brings back jobs whose process stopped (see [AI titles and background jobs](#ai-titles-and-background-jobs)). A container normally stays up a little after a capture returns, so a title still lands within seconds; otherwise it lands on the next wake. There are no scheduled wake-ups to drain the queue: each would wake the database and be billed its 5-minute minimum, about €30 a month at one every 15 minutes.
+- **Migrations are a deploy step.** `alembic upgrade head` runs before a new version takes traffic, never inside the app's startup, so containers starting together cannot race on it.
+- **Connections close when idle.** The pool must not hold connections open indefinitely, or a serverless database never sleeps. Session settings such as `hnsw.ef_search` use `SET LOCAL` inside the transaction, which Serverless SQL Database requires. **Verify** what exactly keeps it awake.
+- **Quick to start.** The image stays lean and the reranker loads once at startup. The web page calls `/health` as soon as it opens, so the app wakes while the owner types.
+
+### Deployments
+
+Two deployments of the same image:
 
 | | Personal | Public demo |
 |---|---|---|
@@ -322,13 +353,11 @@ Two deployments of the same image, each a Scaleway Instance running docker compo
 | Writes | Yes | Disabled: no capture, edit, tokens or OAuth |
 | Background jobs | Yes | Off; the demo vault is loaded with its titles already generated |
 
-Compose services: Caddy (HTTPS), the app, Postgres with pgvector.
-
-Backups for the personal instance: a nightly `pg_dump` to Scaleway Object Storage, plus volume snapshots. A restore is tested before real notes are trusted to it.
+Backups for the personal deployment follow the hosting option above. A restore is tested before real notes are trusted to it.
 
 Demo limits, enforced in the app through `usage_counters`: a per-IP rate limit and a global daily budget of model calls, after which `ask` returns a clear "demo budget reached" message. The Mistral prepaid balance is the final backstop, and the demo uses its own API key.
 
-The personal instance is deployed by hand at the end of the MVP. Terraform and the public demo follow in v2.
+The personal deployment is set up by hand at the end of the MVP. Terraform and the public demo follow in v2.
 
 ## Testing and evals
 
@@ -346,6 +375,7 @@ The personal instance is deployed by hand at the end of the MVP. Terraform and t
 - **Capture depends on Mistral being up**, because the first embedding is inline. Accepted for the MVP. The job table now exists, so moving that embedding into a job is a small change if it hurts in daily use.
 - **AI titles can be wrong or bland.** A poor title is embedded with every chunk of its note. The with-and-without benchmark shows whether titles help on balance, and the owner can edit any title.
 - **Quote checking will cost some answers.** A model that paraphrases instead of quoting fails validation, so some answerable questions will come back partial or "not found". The on-demand evals measure this; if the rate is too high, the fallback is per-statement citations without quotes.
-- **Reranker on a small VM.** It adds memory and CPU time to every question. Latency is measured on the real Instance before the size is fixed.
-- **Unverified facts**, each marked above: `mistral-embed` dimension, Mistral retention terms, MCP authorization details, the reranker model, filtered vector search behaviour.
-- **One VM, no redundancy.** Acceptable for one user; the backup and restore drill is what makes it safe.
+- **Reranker on small hardware.** It adds memory and CPU time to every question. Latency is measured on the real host before the size is fixed.
+- **Wake-up time, if the app scales to zero.** The first request after a quiet spell waits for the container and then the database. Quick capture from the phone feels it most, and an MCP client may time out on the first call. If it is too slow, the always-on option is the fallback, with no code change.
+- **Unverified facts**, each marked above: `mistral-embed` dimension, Mistral retention terms, MCP authorization details, the reranker model, filtered vector search behaviour, serverless wake-up time and what keeps Serverless SQL Database awake.
+- **One host, no redundancy.** Acceptable for one user; the backup and restore drill is what makes it safe.
