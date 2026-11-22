@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton) and 2 (demo vault) are merged. Next is step 3, capture, indexing and versions.
+Steps 1 (skeleton) and 2 (demo vault) are merged. Step 3, capture, indexing and versions, is in progress on `step-3-capture-indexing`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -27,6 +27,7 @@ The code is async throughout. Don't introduce sync database or HTTP calls in req
 docker compose up -d db                      # Postgres for tests and local runs
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
+uv run sb import demo_vault                  # load a markdown folder (needs MISTRAL_API_KEY or EMBEDDER=fake)
 docker compose up --build                    # everything in containers, serves :8000/health
 ```
 
