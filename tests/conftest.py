@@ -14,10 +14,13 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from second_brain.config import Settings
 from second_brain.main import create_app
+from second_brain.providers.fake import FakeEmbedder
 
 DEFAULT_URL = "postgresql+psycopg://second_brain:second_brain@localhost:5432/second_brain"
 
@@ -55,10 +58,23 @@ def database_url() -> Iterator[str]:
 
 
 @pytest.fixture
-async def client(database_url: str) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(Settings(database_url=database_url))
-    async with (
-        app.router.lifespan_context(app),
-        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c,
-    ):
+def embedder() -> FakeEmbedder:
+    return FakeEmbedder()
+
+
+@pytest.fixture
+async def app(database_url: str, embedder: FakeEmbedder) -> AsyncIterator[FastAPI]:
+    """The app on a clean database, with the deterministic fake embedder."""
+    application = create_app(Settings(database_url=database_url), embedder=embedder)
+    async with application.router.lifespan_context(application):
+        async with application.state.engine.begin() as conn:
+            await conn.execute(text("TRUNCATE notes CASCADE"))
+        yield application
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c

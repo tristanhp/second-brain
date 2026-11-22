@@ -30,6 +30,14 @@ uv run alembic upgrade head
 uv run uvicorn second_brain.main:app --reload
 ```
 
+Capture needs an embedding key. Put `MISTRAL_API_KEY` in `.env`, or set `EMBEDDER=fake` to work offline with deterministic fake vectors (fine for trying the API, useless for real search). Then import the demo vault, or any markdown folder, with one command:
+
+```bash
+uv run sb import demo_vault
+```
+
+Re-running it is safe: unchanged files are skipped and changed ones become new versions.
+
 Checks, as run in CI:
 
 ```bash

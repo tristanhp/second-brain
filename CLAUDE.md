@@ -27,6 +27,7 @@ The code is async throughout. Don't introduce sync database or HTTP calls in req
 docker compose up -d db                      # Postgres for tests and local runs
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
+uv run sb import demo_vault                  # load a markdown folder (needs MISTRAL_API_KEY or EMBEDDER=fake)
 docker compose up --build                    # everything in containers, serves :8000/health
 ```
 
