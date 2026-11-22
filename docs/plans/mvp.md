@@ -75,16 +75,18 @@ Done when: the vault and the golden set are committed under `demo_vault/` and `e
 ### 3. Capture, indexing and versions
 
 - `POST /notes` accepts plain text or markdown, with optional title and tags, or an uploaded `.md` file. Nothing but the content is required.
-- Three kinds: `thought`, `note` and `link`. A capture that is a URL, with or without a comment, is stored as a link note; the page is not fetched.
+- Three kinds: `thought`, `note` and `link`. A capture that is a URL, with or without a comment, is stored as a link note; the page is not fetched. Without an explicit kind, a text with no markdown heading and under about 280 characters is a thought, and anything else is a note.
 - With no human title, the note is indexed under its first line until its AI title arrives (step 6).
-- Chunking by markdown headings with a size cap of about 400 tokens, split at paragraphs when a section is longer.
+- Chunking by markdown headings with a size cap of about 400 tokens, split at paragraphs when a section is longer. Tokens are counted by one `count_tokens()` function, a conservative estimate of about 4 characters per token, which step 4 replaces with the reranker's own tokenizer.
 - The note title and heading path are embedded with each chunk and weighted into its full-text index; the raw chunk text is stored separately.
 - Indexing is inline: chunk, embed in one batched call, then write note, version and chunks in one transaction. A provider failure returns 503 and stores nothing.
-- Each chunk row carries its text, a generated `tsvector` column and an embedding column.
-- Re-capturing an unchanged note is a no-op (content hash).
-- `PUT /notes/{id}` edits and re-indexes; `DELETE` soft-deletes.
+- The provider layer starts here: the `Embedder` protocol, the deterministic fake, and a Mistral embedder in `providers/mistral.py`, chosen by config. Tests use the fake. The 1024-dimension claim for `mistral-embed` is checked against the real API.
+- Each chunk row carries its text, a generated `tsvector` column (`english` configuration; language-aware FTS is v2) and an embedding column. The vector index arrives with retrieval in step 4.
+- The content hash covers everything a version records: title, content, tags, kind and URL. An edit or re-import that changes none of them is a no-op. A `POST` identical to a live note captured in the last few minutes returns that note instead of creating a twin, which absorbs double taps and client retries; outside that window it is a new capture.
+- `PUT /notes/{id}` edits and re-indexes. It carries the version it was based on and returns 409 with the current note if that is no longer the latest, so two writers cannot silently overwrite each other. `DELETE` soft-deletes.
 - Every write appends to `note_versions`. `GET /notes/{id}/versions` lists them and a restore endpoint brings one back as a new version.
-- `sb import <folder>` loads a markdown folder one-way through the same path, keyed by file path, reading the frontmatter format in [demo vault](../demo-vault.md#note-format).
+- `sb import <folder>` loads a markdown folder one-way through the same path, keyed by file path, reading the frontmatter format in [demo vault](../demo-vault.md#note-format). It calls the service layer directly. Re-import is additive: a note whose file is gone is left alone, and a file whose note was deleted in the app is skipped. The summary reports both.
+- Every router except health depends on one `require_owner` dependency, which lets every request through until step 7 fills it in. Rule 6 is then a change to one function, not to every route. Nothing is deployed before step 11.
 
 Done when: the demo vault imports with one command, every chunk has both indexes populated, and an edit followed by a restore returns the original content and search results.
 

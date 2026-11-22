@@ -2,7 +2,7 @@
 
 How Second Brain is put together and why. [Product](product.md) says what it is for its user, and the [MVP plan](plans/mvp.md) says what gets built in which order; this document says what shape it has.
 
-> Status: design. No code yet. Items marked **verify** rest on documentation that was not checked first-hand and must be confirmed when implemented.
+> Status: being built step by step; see the [MVP plan](plans/mvp.md). Items marked **verify** rest on documentation that was not checked first-hand and must be confirmed when implemented.
 
 ## Goals and constraints
 
@@ -133,7 +133,13 @@ Editing a note runs the same path. Import is the same path too, keyed by `source
 
 Imported files carry their metadata in optional YAML frontmatter (`created`, `updated`, `tags`, `kind`, `url`), and a leading `# heading` is the human title. Missing fields fall back to the file's dates and to inference, so an Obsidian vault imports as it is. The format is specified in [demo vault](demo-vault.md#note-format).
 
-The same transaction enqueues a titling job.
+From step 6, the same transaction enqueues a titling job.
+
+Duplicates: the content hash covers title, content, tags, kind and URL, so an edit or re-import that changes none of them is a no-op. A capture identical to a live note from the last few minutes returns that note, because a phone retry on a flaky network should not create a twin, while the same thought captured weeks apart is two captures with two dates.
+
+Concurrent edits: an edit carries the version it was based on, and is refused with a 409 if the note has moved on. Every write is a version anyway, but an agent overwriting the owner should be visible at once, not found later in the history.
+
+Re-import is additive. The app is the source of truth, so a note whose file has disappeared stays, and a note deleted in the app is not brought back by its file.
 
 ## AI titles and background jobs
 

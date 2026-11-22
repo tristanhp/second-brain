@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton) and 2 (demo vault) are merged. Next is step 3, capture, indexing and versions.
+Steps 1 (skeleton) and 2 (demo vault) are merged. Step 3, capture, indexing and versions, is in progress on `step-3-capture-indexing`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
