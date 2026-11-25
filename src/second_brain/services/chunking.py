@@ -1,26 +1,31 @@
 """Markdown-heading chunker with a size cap.
 
 A note is split on headings. A section longer than the cap is split again at paragraph
-boundaries, then at sentences, then by characters as a last resort. There is no overlap.
-A short note is a single chunk, so short notes are always retrieved whole.
+boundaries, then at sentences, then wherever it can be cut. There is no overlap. A short
+note is a single chunk, so short notes are always retrieved whole.
+
+The cap covers what is embedded and reranked, titles and heading path included, counted in
+the reranker's tokens (the `count_tokens` the caller passes in).
 """
 
-import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 MAX_CHUNK_TOKENS = 400
+# A body always gets at least this much, however long its titles are.
+_MIN_BODY_TOKENS = 50
+# The tokenizer counts a very long unbroken run (a hash, base64) as a single token, so
+# size is also bounded in characters. Prose is around 4 to 5 characters per token.
+_MAX_CHARS_PER_TOKEN = 8
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-_CHARS_PER_TOKEN = 4
 
-
-def count_tokens(text: str) -> int:
-    """A conservative token estimate. Step 4 replaces it with the reranker's tokenizer."""
-    return math.ceil(len(text) / _CHARS_PER_TOKEN)
+TokenCounter = Callable[[str], int]
+Fits = Callable[[str], bool]
 
 
 @dataclass(frozen=True)
@@ -38,10 +43,22 @@ def embedding_text(title: str, chunk: Chunk) -> str:
     return f"{context}\n\n{chunk.text}" if context else chunk.text
 
 
-def chunk_markdown(content: str, *, max_tokens: int = MAX_CHUNK_TOKENS) -> list[Chunk]:
+def chunk_markdown(
+    content: str,
+    count_tokens: TokenCounter,
+    *,
+    title: str = "",
+    max_tokens: int = MAX_CHUNK_TOKENS,
+) -> list[Chunk]:
     chunks: list[Chunk] = []
     for heading_path, body in _sections(content):
-        chunks.extend(Chunk(heading_path, piece) for piece in _split(body, max_tokens))
+        context = embedding_text(title, Chunk(heading_path, ""))
+        budget = max(max_tokens - count_tokens(context), min(_MIN_BODY_TOKENS, max_tokens))
+
+        def fits(piece: str, budget: int = budget) -> bool:
+            return len(piece) <= budget * _MAX_CHARS_PER_TOKEN and count_tokens(piece) <= budget
+
+        chunks.extend(Chunk(heading_path, piece) for piece in _split(body, fits))
     return chunks
 
 
@@ -74,41 +91,42 @@ def _sections(content: str) -> list[tuple[str, str]]:
     return sections
 
 
-def _split(body: str, max_tokens: int) -> list[str]:
-    if count_tokens(body) <= max_tokens:
+def _split(body: str, fits: Fits) -> list[str]:
+    if fits(body):
         return [body]
     pieces: list[str] = []
     for paragraph in _PARAGRAPH_BREAK.split(body):
         paragraph = paragraph.strip()
         if not paragraph:
             continue
-        if count_tokens(paragraph) <= max_tokens:
+        if fits(paragraph):
             pieces.append(paragraph)
         else:
-            pieces.extend(_split_long(paragraph, max_tokens))
-    return _pack(pieces, max_tokens)
+            for sentence in _SENTENCE_END.split(paragraph):
+                pieces.extend(_halve(sentence.strip(), fits))
+    return _pack(pieces, fits)
 
 
-def _split_long(paragraph: str, max_tokens: int) -> list[str]:
-    """Split one oversized paragraph at sentences, then by characters."""
-    limit = max_tokens * _CHARS_PER_TOKEN
-    out: list[str] = []
-    for sentence in _SENTENCE_END.split(paragraph):
-        while len(sentence) > limit:
-            out.append(sentence[:limit])
-            sentence = sentence[limit:]
-        if sentence:
-            out.append(sentence)
-    return out
+def _halve(piece: str, fits: Fits) -> list[str]:
+    """Cut an oversized sentence near its middle, at whitespace if there is any."""
+    if not piece:
+        return []
+    if fits(piece) or len(piece) == 1:
+        return [piece]
+    middle = len(piece) // 2
+    cut = max(piece.rfind(" ", 0, middle + 1), piece.rfind("\n", 0, middle + 1))
+    if cut <= 0:
+        cut = middle
+    return _halve(piece[:cut].strip(), fits) + _halve(piece[cut:].strip(), fits)
 
 
-def _pack(pieces: list[str], max_tokens: int) -> list[str]:
+def _pack(pieces: list[str], fits: Fits) -> list[str]:
     """Greedily join consecutive pieces while they fit, keeping paragraph breaks."""
     packed: list[str] = []
     current = ""
     for piece in pieces:
         candidate = f"{current}\n\n{piece}" if current else piece
-        if current and count_tokens(candidate) > max_tokens:
+        if current and not fits(candidate):
             packed.append(current)
             current = piece
         else:

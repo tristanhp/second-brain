@@ -13,7 +13,11 @@ class MistralEmbedder:
         self.model = model
         self._client = Mistral(api_key=api_key)
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed_query(self, text: str) -> list[float]:
+        # mistral-embed has no separate query mode.
+        return (await self.embed_documents([text]))[0]
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         try:
             for start in range(0, len(texts), _BATCH):

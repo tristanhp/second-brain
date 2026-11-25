@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Step 1 (skeleton) and step 2 (demo vault) are in place.
+> Status: building the MVP. Capture, indexing, versions and retrieval are in place; sourced answers are next.
 
 ## Development
 
@@ -16,7 +16,11 @@ docker compose up --build
 
 The app serves http://127.0.0.1:8000/health.
 
-Or run only Postgres in a container and the app on the host, with reload:
+Or run only Postgres in a container and the app on the host, with reload. First fetch the reranker model once (about 24 MB, pinned by checksum; the tests need it too):
+
+```bash
+uv run sb fetch-reranker
+```
 
 ```bash
 docker compose up -d db
@@ -37,6 +41,12 @@ uv run sb import demo_vault
 ```
 
 Re-running it is safe: unchanged files are skipped and changed ones become new versions.
+
+Search it, with the modes `fts`, `vector`, `hybrid` and `hybrid%2Brerank` (the default), and optional `from`, `to` and `tags`:
+
+```bash
+curl 'http://127.0.0.1:8000/search?q=boiler+error+F28'
+```
 
 Checks, as run in CI:
 

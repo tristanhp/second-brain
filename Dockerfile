@@ -22,6 +22,10 @@ COPY migrations ./migrations
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
+# Bake the pinned reranker weights into the image, so nothing is downloaded at startup.
+ENV MODELS_DIR=/app/models
+RUN /app/.venv/bin/sb fetch-reranker
+
 # ---- runtime: only the virtualenv and what the app reads at run time ------------------
 FROM python:3.12-slim AS runtime
 
@@ -31,6 +35,7 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv ./.venv
 COPY --from=build --chown=app:app /app/alembic.ini ./
 COPY --from=build --chown=app:app /app/migrations ./migrations
+COPY --from=build --chown=app:app /app/models ./models
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1

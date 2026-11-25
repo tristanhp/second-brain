@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton) and 2 (demo vault) are merged. Step 3, capture, indexing and versions, is in progress on `step-3-capture-indexing`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault) and 3 (capture, indexing and versions) are merged. Step 4, retrieval, is in progress on `step-4-retrieval`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -25,6 +25,7 @@ The code is async throughout. Don't introduce sync database or HTTP calls in req
 
 ```bash
 docker compose up -d db                      # Postgres for tests and local runs
+uv run sb fetch-reranker                     # once: the reranker model, needed by app and tests
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder (needs MISTRAL_API_KEY or EMBEDDER=fake)

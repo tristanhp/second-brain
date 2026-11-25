@@ -13,13 +13,16 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from second_brain.db.models import Chunk, Note, NoteVersion
 from second_brain.providers.base import Embedder
-from second_brain.services.chunking import chunk_markdown, embedding_text
+from second_brain.services.chunking import TokenCounter, chunk_markdown, embedding_text
+from second_brain.services.filters import OR_TSQUERY, note_filters
+from second_brain.services.query_plan import QueryPlan
 
 THOUGHT_MAX_CHARS = 280
 TITLE_MAX_CHARS = 80
@@ -131,18 +134,49 @@ class NoteService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         embedder: Embedder,
+        count_tokens: TokenCounter,
         *,
         duplicate_window_minutes: int = 5,
+        timezone: ZoneInfo | None = None,
     ) -> None:
         self._sessions = session_factory
         self._embedder = embedder
         self._window = duplicate_window_minutes
+        self._count_tokens = count_tokens
+        self._timezone = timezone or ZoneInfo("UTC")
 
     # --- reads -----------------------------------------------------------------------
 
     async def get(self, note_id: uuid.UUID) -> Note:
         async with self._sessions() as session:
             return await _live_note(session, note_id)
+
+    async def list_notes(
+        self, plan: QueryPlan, *, limit: int = 50, offset: int = 0
+    ) -> tuple[list[Note], int]:
+        """Every note matching the plan, newest first, one page at a time, with the total.
+
+        This is a database query, not a ranking: search text, when present, is only a
+        full-text condition.
+        """
+        conditions, params = note_filters(plan, self._timezone)
+        if plan.search_text:
+            conditions += (
+                " AND EXISTS (SELECT 1 FROM chunks WHERE chunks.note_id = notes.id"  # noqa: S608
+                f" AND chunks.tsv @@ {OR_TSQUERY})"
+            )
+            params["search_text"] = plan.search_text
+        where = text(conditions).bindparams(**params)
+        async with self._sessions() as session:
+            total = await session.scalar(select(func.count()).select_from(Note).where(where))
+            result = await session.scalars(
+                select(Note)
+                .where(where)
+                .order_by(Note.created_at.desc(), Note.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+            return list(result), total or 0
 
     async def versions(self, note_id: uuid.UUID) -> list[NoteVersion]:
         async with self._sessions() as session:
@@ -254,8 +288,10 @@ class NoteService:
 
     async def _embed(self, fields: Fields) -> list[Chunk]:
         title = index_title(fields)
-        pieces = chunk_markdown(fields.content)
-        vectors = await self._embedder.embed([embedding_text(title, piece) for piece in pieces])
+        pieces = chunk_markdown(fields.content, self._count_tokens, title=title)
+        vectors = await self._embedder.embed_documents(
+            [embedding_text(title, piece) for piece in pieces]
+        )
         return [
             Chunk(
                 ordinal=ordinal,

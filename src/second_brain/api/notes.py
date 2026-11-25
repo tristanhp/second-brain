@@ -3,15 +3,27 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import JSONResponse
 
+from second_brain.api.query import Plan
 from second_brain.auth.deps import Owner, require_owner
 from second_brain.providers.base import ProviderError
 from second_brain.schemas.notes import (
     ConflictOut,
     NoteCreate,
     NoteOut,
+    NotePage,
     NoteUpdate,
     RestoreRequest,
     VersionOut,
@@ -46,7 +58,8 @@ def handle_note_errors(request: Request, exc: Exception) -> JSONResponse:
         body = ConflictOut(detail=str(exc), current=NoteOut.model_validate(exc.current))
         return JSONResponse(body.model_dump(mode="json"), status_code=409)
     if isinstance(exc, ProviderError):
-        return JSONResponse({"detail": f"{exc}; nothing was stored"}, status_code=503)
+        detail = str(exc) if request.method == "GET" else f"{exc}; nothing was stored"
+        return JSONResponse({"detail": detail}, status_code=503)
     raise exc
 
 
@@ -86,6 +99,17 @@ async def upload_note(
     if not created:
         response.status_code = 200
     return note
+
+
+@router.get("", response_model=NotePage)
+async def list_notes(
+    service: Service,
+    plan: Plan,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> object:
+    notes, total = await service.list_notes(plan, limit=limit, offset=offset)
+    return {"notes": notes, "total": total, "limit": limit, "offset": offset}
 
 
 @router.get("/{note_id}", response_model=NoteOut)

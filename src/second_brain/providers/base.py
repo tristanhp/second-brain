@@ -15,6 +15,11 @@ class Embedder(Protocol):
         """Identifies the embedding space; stored with every chunk."""
         ...
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Embed all texts in one batched call, in order. Raises `ProviderError`."""
+        ...
+
+    async def embed_query(self, text: str) -> list[float]:
+        """Embed a search query. Some models treat queries differently from documents.
+        Raises `ProviderError`."""
         ...

@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,19 @@ class Settings(BaseSettings):
     embedder: EmbedderKind = EmbedderKind.MISTRAL
     mistral_api_key: SecretStr | None = None
     embedding_model: str = "mistral-embed"
+    timezone: str = Field(
+        default="Europe/Paris",
+        description="The owner's time zone: date filters are whole days in it.",
+    )
+    models_dir: Path = Path("models")
+    # The reranker is pinned by revision and checksum. `sb fetch-reranker` downloads it.
+    reranker_repo: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    reranker_revision: str = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
+    reranker_model_file: str = "onnx/model_quint8_avx2.onnx"
+    reranker_model_sha256: str = "c80a8b34256ea453093d612e3ac48d3d965a0c0a48c7906709af8b8e28461bf9"
+    reranker_tokenizer_sha256: str = (
+        "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+    )
     duplicate_window_minutes: int = Field(
         default=5,
         description="A capture identical to a live note this recent returns that note.",
