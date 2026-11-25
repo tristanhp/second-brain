@@ -21,3 +21,6 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Downloaded model files (`sb fetch-reranker`)
+/models/

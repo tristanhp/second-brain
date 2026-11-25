@@ -1,15 +1,17 @@
-"""The `sb` command line: import a markdown folder."""
+"""The `sb` command line: import a markdown folder, fetch the reranker."""
 
 import argparse
 import asyncio
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from second_brain.config import get_settings
 from second_brain.db.engine import create_engine, create_session_factory
 from second_brain.providers.factory import build_embedder
 from second_brain.services.importer import import_folder
 from second_brain.services.notes import ImportStatus, NoteService
+from second_brain.services.rerank import RerankerFilesError, fetch_files, load_token_counter
 
 
 async def _import(folder: Path, quiet: bool) -> int:
@@ -18,7 +20,9 @@ async def _import(folder: Path, quiet: bool) -> int:
     service = NoteService(
         create_session_factory(engine),
         build_embedder(settings),
+        load_token_counter(settings),
         duplicate_window_minutes=settings.duplicate_window_minutes,
+        timezone=ZoneInfo(settings.timezone),
     )
 
     def show(path: str, status: ImportStatus | None) -> None:
@@ -42,11 +46,20 @@ def main(argv: list[str] | None = None) -> int:
     importer = commands.add_parser("import", help="import a markdown folder (one way, additive)")
     importer.add_argument("folder", type=Path)
     importer.add_argument("-q", "--quiet", action="store_true", help="print only the summary")
+    commands.add_parser("fetch-reranker", help="download the pinned reranker model")
     args = parser.parse_args(argv)
 
-    if not args.folder.is_dir():
-        parser.error(f"{args.folder} is not a folder")
-    return asyncio.run(_import(args.folder, args.quiet))
+    try:
+        if args.command == "fetch-reranker":
+            for path in fetch_files(get_settings()):
+                print(path)
+            return 0
+        if not args.folder.is_dir():
+            parser.error(f"{args.folder} is not a folder")
+        return asyncio.run(_import(args.folder, args.quiet))
+    except RerankerFilesError as exc:
+        print(exc, file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

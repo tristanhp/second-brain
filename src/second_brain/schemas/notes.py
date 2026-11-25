@@ -38,6 +38,13 @@ class NoteOut(BaseModel):
     updated_at: datetime
 
 
+class NotePage(BaseModel):
+    notes: list[NoteOut]
+    total: int = Field(description="How many notes match, across all pages")
+    limit: int
+    offset: int
+
+
 class VersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -71,6 +71,7 @@ src/second_brain/
     jobs.py        job table, worker loop, retries
     chunking.py    markdown-heading chunker with a size cap
     retrieval.py   fts, vector and hybrid search with filters (raw SQL)
+    filters.py     date and tag filters, shared with the notes list
     rerank.py      local cross-encoder
     query_plan.py  the QueryPlan model and the LLM analysis step
     answering.py   the LangGraph graph and answer validation
@@ -187,7 +188,7 @@ flowchart TD
 ### Chunking
 
 - Split on markdown headings. A section longer than the size cap is split again at paragraph boundaries. No overlap.
-- The cap is about 400 tokens. The exact value is tuned on the benchmark, but it is bounded by the reranker, whose small models read at most 512 tokens of question plus chunk.
+- The cap is about 400 tokens, counted with the reranker's tokenizer over the titles, heading path and chunk. The exact value is tuned on the benchmark, but it is bounded by the reranker, whose small models read at most 512 tokens of question plus chunk.
 - A short note is a single chunk, so short notes are always retrieved whole.
 - The text that is embedded is `titles > heading path`, a blank line, then the chunk, where titles are the human and AI titles. The stored `text` is the raw chunk, used for display and for quote checking.
 
@@ -221,13 +222,15 @@ One function, `search(plan, mode, k)`, with switchable modes:
 - **hybrid**: Reciprocal Rank Fusion over the top 50 of each list, `score = Σ 1 / (60 + rank)`.
 - **hybrid + rerank**: the fused top 40 rescored by the cross-encoder.
 
-All of it is plain SQL in `retrieval.py`. Filters from the plan are applied inside both queries, before ranking. Vector search uses the HNSW index when unfiltered and an exact scan over the filtered rows otherwise, since approximate indexes can under-return behind a filter and the filtered set is small. **Verify** against the pgvector version in use.
+All of it is plain SQL in `retrieval.py`. Filters from the plan are applied inside both queries, before ranking; `filters.py` defines them once for retrieval and the notes list. Vector search uses the HNSW index when unfiltered and an exact scan over the filtered rows otherwise, since approximate indexes can under-return behind a filter and the filtered set is small. The unfiltered query raises `hnsw.ef_search` to 100, because the default of 40 would cap the 50 candidates. Every mode returns at most 3 chunks from any one note.
 
 The embedder exposes `embed_documents` and `embed_query` separately. Mistral treats both the same, but some models expect an instruction in front of queries, and the v2 provider comparison needs that seam.
 
 ### Reranking
 
-A small cross-encoder runs in the app process on CPU through ONNX. It scores each of the 40 fused candidates against the question and keeps the best 8, with at most 3 chunks from any one note so a long note cannot crowd out the others.
+The official `onnxruntime` builds send telemetry to Microsoft by default. The app holds private notes, so the package sets `ORT_DISABLE_TELEMETRY=1` before the library is ever imported.
+
+A small cross-encoder runs in the app process on CPU through ONNX. It scores each of the 40 fused candidates against the question and keeps the best 8, with the same cap of 3 chunks per note as every mode, so a long note cannot crowd out the others. Candidates are scored four at a time, shortest first, to limit padding. On a laptop CPU this takes about 0.4 s for 40 demo-vault chunks and up to about 1.7 s if all 40 are near the size cap. The int8 model's scores vary very slightly with the other passages in a batch, so the same candidates always give the same scores, but a different candidate set can shift one by a few hundredths.
 
 It makes no API call, so it costs nothing per question, sends note text nowhere, and is deterministic, which lets CI run and gate on it. The model weights are baked into the Docker image. The first model is English-only; the multilingual swap comes with the bilingual vault in v2.
 
@@ -281,7 +284,7 @@ Plus one embedding call for the question whenever vector search runs. Capture co
 |---|---|---|
 | Chat | A Mistral small-tier model, name set in config | Needs structured output. |
 | Embeddings | `mistral-embed`, 1024 dimensions | **Verify** dimension and context length before the first migration. |
-| Reranker | A small ONNX cross-encoder, name set in config | Local, not a Mistral model. **Verify** the model choice and its latency on the target host. |
+| Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2`, int8 ONNX, pinned by revision and sha256 in config | Local, not a Mistral model. Chosen to run on a laptop CPU. **Verify** its latency on the target host at step 11, and benchmark a larger model there if it allows. |
 | Speech (v2) | Voxtral | Same provider module. |
 
 Billing is prepaid pay-as-you-go, with no monthly plan. Requests fail with HTTP 402 when the balance reaches zero, which makes the credit balance a hard ceiling on spend. **Verify** Mistral's data-retention terms for API traffic before importing real notes.

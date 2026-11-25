@@ -51,6 +51,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: models-${{ hashFiles('src/second_brain/config.py') }}
+      - run: uv run sb fetch-reranker
       - run: uv run pytest
 
   compose:

@@ -26,6 +26,9 @@ services:
     environment: &app-env
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-second_brain}:${POSTGRES_PASSWORD:-second_brain}@db:5432/${POSTGRES_DB:-second_brain}
       APP_MODE: ${APP_MODE:-personal}
+      EMBEDDER: ${EMBEDDER:-mistral}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      TIMEZONE: ${TIMEZONE:-Europe/Paris}
     depends_on:
       db:
         condition: service_healthy
