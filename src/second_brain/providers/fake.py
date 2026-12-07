@@ -21,11 +21,14 @@ class FakeEmbedder:
         self.fail = fail
         self.calls: list[list[str]] = []
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if self.fail:
             raise ProviderError("fake embedder set to fail")
         self.calls.append(list(texts))
         return [self._vector(text) for text in texts]
+
+    async def embed_query(self, text: str) -> list[float]:
+        return (await self.embed_documents([text]))[0]
 
     @staticmethod
     def _vector(text: str) -> list[float]:

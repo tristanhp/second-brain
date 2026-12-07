@@ -95,10 +95,14 @@ Done when: the demo vault imports with one command, every chunk has both indexes
 - A `QueryPlan` (search text, date range, tags, intent) is the single input to retrieval.
 - One `search(plan, mode, k)` function with modes `fts`, `vector`, `hybrid` and `hybrid+rerank`.
 - FTS joins the question's terms with OR. Hybrid is Reciprocal Rank Fusion over the two ranked lists.
-- Date and tag filters are applied inside both queries, before ranking.
-- The reranker rescores the fused top 40 and keeps 8, at most 3 per note. Its weights are baked into the image.
-- `GET /search` exposes it, returning chunks with their note and scores.
-- `GET /notes` returns the complete, paginated list of notes matching the filters, with a total count.
+- Date and tag filters are applied inside both queries, before ranking. Dates are whole days in the owner's time zone (config, `Europe/Paris` by default), both ends inclusive, and a note matches when it was created or updated inside the range.
+- Vector search has two paths. An HNSW index serves unfiltered queries; a filtered query does an exact scan over the filtered rows, because an approximate index applies the filter after picking its nearest rows and can return nothing when few rows match. This works on any pgvector version, so it does not depend on what the step 11 host ships. A test checks that a filter matching a handful of chunks still returns all of them.
+- The reranker rescores the fused top 40 and keeps 8. Every mode applies the same cap of at most 3 chunks per note to its final list, so the per-mode benchmark compares rankings rather than how much one long note crowds the list.
+- The reranker is `cross-encoder/ms-marco-MiniLM-L-6-v2` as int8 ONNX (about 23 MB), run with `onnxruntime` and the Hugging Face `tokenizers` library, with no framework on top. It loads once at startup and scores in a worker thread so the event loop never blocks. Its score is the sigmoid of the logit, from 0 to 1, which gives step 5's floor a readable scale. It is chosen to run well on a laptop CPU; model name, revision and sha256 live in config, so a larger model on the Scaleway host is a config change plus a benchmark run.
+- `sb fetch-reranker` downloads the pinned revision into `models/` and checks its sha256. The Dockerfile runs it at build time so the weights are baked into the image, CI caches `models/`, and it is run once locally. No weights in git, and no download at startup.
+- `count_tokens()` switches to the reranker's tokenizer and counts the embedded text (titles, heading path and chunk), so a chunk plus a question of up to about 100 tokens fits the model's 512. Chunks are only rewritten when a note changes, so a local database from step 3 is reset and the demo vault imported again; nothing real is stored yet.
+- `GET /search` exposes it, returning chunks with their note and scores: the FTS rank, vector distance, fused score and rerank score, each present when the mode computed it.
+- `GET /notes` returns the complete list of notes matching the filters, newest first, paginated by `limit` and `offset`, with a total count.
 
 Done when: the four modes return ranked results on the demo vault, a date filter excludes notes outside the range in every mode, and all of it is covered by tests against a real Postgres.
 

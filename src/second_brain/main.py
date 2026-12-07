@@ -3,13 +3,15 @@
 Run with `uvicorn second_brain.main:app` or `uvicorn --factory second_brain.main:create_app`.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 
 from second_brain import __version__
-from second_brain.api import health, notes
+from second_brain.api import health, notes, search
 from second_brain.config import Settings, get_settings
 from second_brain.db.engine import create_engine, create_session_factory
 from second_brain.providers.base import Embedder, ProviderError
@@ -20,6 +22,8 @@ from second_brain.services.notes import (
     NoteService,
     VersionConflictError,
 )
+from second_brain.services.rerank import Reranker
+from second_brain.services.retrieval import SearchService
 
 
 def create_app(settings: Settings | None = None, embedder: Embedder | None = None) -> FastAPI:
@@ -27,13 +31,21 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        reranker = await asyncio.to_thread(Reranker, settings)
+        timezone = ZoneInfo(settings.timezone)
         engine = create_engine(settings.database_url)
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)
+        provider = embedder or build_embedder(settings)
         app.state.notes = NoteService(
             app.state.session_factory,
-            embedder or build_embedder(settings),
+            provider,
+            reranker.count_tokens,
             duplicate_window_minutes=settings.duplicate_window_minutes,
+            timezone=timezone,
+        )
+        app.state.search = SearchService(
+            app.state.session_factory, provider, reranker, timezone=timezone
         )
         try:
             yield
@@ -44,6 +56,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
     app.state.settings = settings
     app.include_router(health.router)
     app.include_router(notes.router)
+    app.include_router(search.router)
     for error in (NoteNotFoundError, InvalidNoteError, VersionConflictError, ProviderError):
         app.add_exception_handler(error, notes.handle_note_errors)
     return app
