@@ -27,8 +27,32 @@ def test_migrations_round_trip(database_url: str) -> None:
 
     command.downgrade(config, "base")
     assert "vector" not in _extensions(database_url)
-    assert not {"notes", "note_versions", "chunks"} & _tables(database_url)
+    assert not {"notes", "note_versions", "chunks", "jobs"} & _tables(database_url)
 
     command.upgrade(config, "head")
     assert "vector" in _extensions(database_url)
-    assert {"notes", "note_versions", "chunks"} <= _tables(database_url)
+    assert {"notes", "note_versions", "chunks", "jobs"} <= _tables(database_url)
+
+
+def test_the_jobs_migration_queues_a_title_for_every_live_note(database_url: str) -> None:
+    config = alembic_config(database_url)
+    libpq = make_url(database_url).set(drivername="postgresql").render_as_string(False)
+    insert = (
+        "INSERT INTO notes (content, kind, source, content_hash, deleted_at) "
+        "VALUES (%s, 'note', 'capture', %s, %s)"
+    )
+    command.downgrade(config, "0003")
+    try:
+        with psycopg.connect(libpq) as conn:
+            conn.execute("TRUNCATE notes CASCADE")
+            conn.execute(insert, ("live", "a", None))
+            conn.execute(insert, ("deleted", "b", "2026-01-01"))
+    finally:
+        command.upgrade(config, "head")
+
+    with psycopg.connect(libpq) as conn:
+        queued = conn.execute(
+            "SELECT n.content, j.status FROM jobs j JOIN notes n ON n.id = j.note_id"
+        ).fetchall()
+        conn.execute("TRUNCATE notes CASCADE")
+    assert queued == [("live", "pending")]

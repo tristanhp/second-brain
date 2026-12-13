@@ -8,10 +8,15 @@ from second_brain.providers.base import EMBEDDING_DIMENSION, ProviderError, Sche
 _BATCH = 64
 
 
+def _client(api_key: str, timeout_seconds: float) -> Mistral:
+    # Without a timeout the SDK waits 5 minutes for a reply.
+    return Mistral(api_key=api_key, timeout_ms=int(timeout_seconds * 1000))
+
+
 class MistralEmbedder:
-    def __init__(self, api_key: str, model: str = "mistral-embed") -> None:
+    def __init__(self, api_key: str, model: str, *, timeout_seconds: float) -> None:
         self.model = model
-        self._client = Mistral(api_key=api_key)
+        self._client = _client(api_key, timeout_seconds)
 
     async def embed_query(self, text: str) -> list[float]:
         # mistral-embed has no separate query mode.
@@ -35,9 +40,9 @@ class MistralEmbedder:
 
 
 class MistralChat:
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(self, api_key: str, model: str, *, timeout_seconds: float) -> None:
         self.model = model
-        self._client = Mistral(api_key=api_key)
+        self._client = _client(api_key, timeout_seconds)
 
     async def structured(self, system: str, user: str, schema: type[Schema]) -> Schema:
         try:

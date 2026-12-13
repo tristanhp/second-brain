@@ -30,6 +30,7 @@ services:
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       CHAT: ${CHAT:-mistral}
       CHAT_MODEL: ${CHAT_MODEL:-mistral-small-2603}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-30}
       RELEVANCE_FLOOR: ${RELEVANCE_FLOOR:-0.000005}
       TIMEZONE: ${TIMEZONE:-Europe/Paris}
     depends_on:

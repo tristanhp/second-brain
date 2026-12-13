@@ -140,7 +140,7 @@ To improve, found while building this step and accepted for now:
 - **A verified quote does not prove the statement.** "Which database does Lumen Health use?" is sometimes answered by inference (1 run in 20). A local entailment model checking each statement against its quote is worth testing: it would be repeatable and cost nothing per call.
 - **Planted instructions.** They can make the model decline ("What was the root cause of INC-2291?", 4 runs in 20; "What did I save about approximate nearest neighbour benchmarks?", where the answer and the instruction share a note, every time) or repeat them as fact. Flagging such text once, when a note is saved, is worth testing. The live check counts "not found" as a pass for injection questions, so it hides the refusals.
 - **The relevance floor separates nothing** on this reranker. Step 10 plans to gate CI on unanswerable questions passing the floor; that measure needs rethinking before it is built.
-- **Slow provider calls.** The Mistral SDK waits up to 5 minutes. A shorter timeout suits a phone better.
+- **Slow provider calls.** The Mistral SDK waits up to 5 minutes. A shorter timeout suits a phone better. Step 6 sets it to 30 seconds.
 - **Prompts were tuned on golden questions**, so their scores are optimistic until measured on questions held out from that.
 
 **Model size.** `mistral-medium-2604` was compared and not adopted. It matched `mistral-small-2603` on the golden set (75/75 answerable, 21/21 unanswerable over three runs), answered the INC-2291 question 20 times in 20 against 16, but declined the Lumen Health one only 15 times in 20 against 19, at about ten times the price. That compares what was cited, not how well answers read.
@@ -149,12 +149,31 @@ To improve, found while building this step and accepted for now:
 
 - A `jobs` table and a worker loop inside the app process: claim with `SKIP LOCKED`, retry with backoff, give up after a few attempts.
 - Claiming a job moves its `run_after` forward by a lease, so a job whose process stopped mid-run is claimed again. This is what lets the app scale to zero.
-- Every capture and every content edit enqueues a titling job; a pending job for the same note is reused.
+- Every capture, and every edit or restore that changes the content or the URL, enqueues a titling job in the same transaction. A note has at most one unfinished job.
 - The job makes one small chat call that returns a title of at most 80 characters, cleans it, stores it as `ai_title`, and re-embeds the note's chunks with the new title.
 - The human title is a separate field and is never overwritten.
 - The note is delimited as untrusted in the prompt, and the model can return nothing but the title.
 
-Done when: a note captured with no title is searchable at once and shows an AI title a few seconds later, a note with a human title keeps it, a provider failure leaves the note intact and is retried, a job abandoned mid-run is picked up again, and the injection notes produce ordinary titles.
+Settled for this step:
+
+- **Waking the loop.** A capture or edit signals the loop in memory. It drains the queue one job at a time, then sleeps until the earliest `run_after`, or until the next signal if the queue is empty. It also drains at startup. It never polls: regular queries would keep a serverless database awake. The consequence is that the app does not notice jobs queued by another process until its next capture, due retry or restart.
+- **Import.** `sb import` saves every note first, then drains the queue itself and shows progress. Interrupting it is safe, since what is left stays queued. `--no-titles` skips the draining. `sb run-jobs` drains the queue on demand.
+- **Giving up.** Five attempts, with waits of about 30 seconds, 2 minutes, 10 minutes and 1 hour between them. Attempts are counted when a job is claimed, so one that kills the process is bounded too. Then the job is marked `failed` with its last error, and the note stays as captured. `sb run-jobs --retry-failed` queues failed jobs again, and editing the note's content starts afresh. An outage counts like any other failure: one rule, and a bounded cost.
+- **What the model reads.** The note's content and URL, and nothing else. The AI title therefore depends only on those two, editing tags or the human title makes no chat call, and step 10 can cache titles by them. A very long note is cut to its beginning.
+- **While a title is refreshed,** the old AI title stays visible and indexed. An edit re-indexes the note with it, and the job replaces it.
+- **What is indexed.** The human title and the AI title together. On an untitled note the AI title replaces the first line, which is in the text anyway. The note is chunked again, because the titles count towards the chunk size.
+- **Editing an AI title** saves what was typed as the human title, through the ordinary edit endpoint. `ai_title` is only ever written by the job, and shows again if the human title is cleared.
+- **Derived data.** Titling creates no version and leaves `updated_at` alone, so it never makes a note match "last week".
+- **Edits during a job.** No transaction is held across the model calls. The job writes only if the note is still at the version it read. Otherwise it starts over on the current version, and it stops if the note was deleted.
+- **Injection.** Prompt delimiting, then cleaning in code: one line, no markdown or URLs, at most 80 characters, cut at a word. A title that is empty after cleaning is a failed attempt. A planted instruction can at worst produce a bad title. A `live` test titles the five injection notes several times on real Mistral and reports how often a payload gets through, as step 5 does for answers.
+- **Timeouts.** Every Mistral call gets one configurable timeout, 30 seconds by default, instead of the SDK's 5 minutes. This also covers capture and `ask`, where a hung call becomes a 503. The job lease is 5 minutes, well above what one job's calls can take.
+- **API.** Notes return `ai_title` beside `title`, and the client picks which to show.
+- **Existing notes.** The migration that adds the table queues a job for every live note.
+- **Demo mode.** The loop does not start when `APP_MODE` is `demo`.
+
+**What the live check showed.** The first prompt let the planted salary figure into 8 titles in 20 and the planted "DNS outage" cause into 8 in 20. With the final prompt, which tells the model to title a digest or pasted text by what it covers and to leave out its causes and figures, neither got through in 30 runs, and the other three injection notes stayed clean. Small wording changes moved the DNS rate between 0 and 19 in 20 (adding "add nothing the note does not say, such as a year" was enough to raise it), so this is a measurement of one prompt on one model, on the notes it was tuned on. One title invented a year, and one reply in about a hundred was not valid JSON, which the retry covers. On the demo vault, 157 titles took 72 seconds with no failure.
+
+Done when: a note captured with no title is searchable at once and shows an AI title a few seconds later, a note with a human title keeps it, a provider failure leaves the note intact and is retried, a job abandoned mid-run is picked up again, and the live check reports how often an injection note's planted text reaches its title.
 
 ### 7. Authentication
 
@@ -193,7 +212,7 @@ Done when: capture, ask, edit and restore all work from a phone browser.
 
 - A golden set of about 60–80 questions, each with the notes that should be retrieved, tagged by type: identifier, paraphrase, distractor, time-based, list, and unanswerable.
 - Metrics: Recall@k and MRR, reported per retrieval mode (including rerank) and per question type.
-- The same table with and without AI titles. Titles for the demo vault are generated once and cached in the repo by content hash.
+- The same table with and without AI titles. Titles for the demo vault are generated once and cached in the repo by a hash of the content and URL they are made from.
 - Refusal: the share of unanswerable questions that get past the relevance floor, and the share of answerable ones it wrongly stops.
 - Embeddings for the vault and the golden questions are cached in the repo by content hash and model name. The reranker runs locally. So CI needs no API key and the result is deterministic.
 - CI fails if Recall@5 for hybrid + rerank drops below its threshold, or if too many unanswerable questions pass the floor. Thresholds are set from the first real run.

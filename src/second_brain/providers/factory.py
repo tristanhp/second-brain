@@ -39,13 +39,17 @@ def build_chat(settings: Settings) -> ChatModel:
     if settings.chat is ChatKind.FAKE:
         return FakeChat()
     key = _key(settings)
-    return MistralChat(key, settings.chat_model) if key else UnconfiguredChat()
+    if not key:
+        return UnconfiguredChat()
+    return MistralChat(key, settings.chat_model, timeout_seconds=settings.model_timeout_seconds)
 
 
 def build_embedder(settings: Settings) -> Embedder:
     if settings.embedder is EmbedderKind.FAKE:
         return FakeEmbedder()
-    # Compose passes an unset key through as an empty string.
-    if settings.mistral_api_key is None or not settings.mistral_api_key.get_secret_value():
+    key = _key(settings)
+    if not key:
         return UnconfiguredEmbedder()
-    return MistralEmbedder(settings.mistral_api_key.get_secret_value(), settings.embedding_model)
+    return MistralEmbedder(
+        key, settings.embedding_model, timeout_seconds=settings.model_timeout_seconds
+    )

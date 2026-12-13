@@ -39,7 +39,9 @@ async def live(database_url: str) -> AsyncIterator[FastAPI]:
     settings = Settings(database_url=database_url)
     if settings.mistral_api_key is None or not settings.mistral_api_key.get_secret_value():
         pytest.skip("MISTRAL_API_KEY is not set")
-    app = create_app(settings, today=lambda: TODAY)
+    # No titling loop: these questions are measured on the notes as captured, and titling
+    # 157 of them alongside would cost credits and change the index mid-run.
+    app = create_app(settings, today=lambda: TODAY, run_worker=False)
     async with app.router.lifespan_context(app):
         async with app.state.engine.begin() as conn:
             await conn.execute(text("TRUNCATE notes CASCADE"))

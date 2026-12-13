@@ -20,6 +20,7 @@ from second_brain.schemas.answer import (
     PlanDraft,
     StatementDraft,
 )
+from second_brain.schemas.title import TitleDraft
 
 _WORD = re.compile(r"\w+")
 
@@ -64,14 +65,18 @@ class ChatCall:
 Reply = BaseModel | Exception | Callable[[ChatCall], BaseModel]
 
 _SOURCE = re.compile(r"\[\[(S\d+):(\w+)\]\][^\n]*\n(.*?)\n\[\[/\1:\2\]\]", re.DOTALL)
+_NOTE = re.compile(
+    r"\[\[NOTE:(\w+)\]\]\n(?:Saved link: \S+\n\n)?(.*?)\n\[\[/NOTE:\1\]\]", re.DOTALL
+)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 
 
 class FakeChat:
     """Replies are scripted per call: a schema instance, an exception to raise, or a function
     of the call. When the script runs out the fake answers by itself: an analysis that
-    searches for the question as typed, and an answer that quotes the first sentence of the
-    first source, which is the top-ranked chunk. That keeps `/ask` usable without a key."""
+    searches for the question as typed, an answer that quotes the first sentence of the
+    first source, which is the top-ranked chunk, and a title made of the note's first words.
+    That keeps `/ask` and titling usable without a key."""
 
     model = "fake-chat"
 
@@ -105,4 +110,8 @@ class FakeChat:
                 text=first, citations=[CitationDraft(source=found[1], quote=first)]
             )
             return AnswerDraft(outcome="answered", statements=[statement])
+        if call.schema is TitleDraft:
+            note = _NOTE.search(call.user)
+            words = note[2].split()[:8] if note else []
+            return TitleDraft(title=f"About {' '.join(words)}")
         raise TypeError(f"FakeChat has no default for {call.schema}")

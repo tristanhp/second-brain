@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     chat: ChatKind = ChatKind.MISTRAL
     # Dated, not `-latest`, so answers and eval numbers only change with a commit.
     chat_model: str = "mistral-small-2603"
+    model_timeout_seconds: float = Field(
+        default=30, gt=0, description="How long to wait for one chat or embedding request."
+    )
     relevance_floor: float = Field(
         default=5e-6,
         description="Below this top reranker score (0 to 1) a question is 'not found' "

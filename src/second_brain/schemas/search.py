@@ -14,6 +14,7 @@ class HitNote(BaseModel):
 
     id: uuid.UUID
     title: str | None
+    ai_title: str | None
     kind: str
     tags: list[str]
     source_path: str | None
