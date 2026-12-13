@@ -28,6 +28,9 @@ services:
       APP_MODE: ${APP_MODE:-personal}
       EMBEDDER: ${EMBEDDER:-mistral}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      CHAT: ${CHAT:-mistral}
+      CHAT_MODEL: ${CHAT_MODEL:-mistral-small-2603}
+      RELEVANCE_FLOOR: ${RELEVANCE_FLOOR:-0.000005}
       TIMEZONE: ${TIMEZONE:-Europe/Paris}
     depends_on:
       db:

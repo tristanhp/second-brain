@@ -22,6 +22,13 @@ class EmbedderKind(StrEnum):
     FAKE = "fake"
 
 
+class ChatKind(StrEnum):
+    """`fake` answers by quoting the top source; it is for tests and offline development."""
+
+    MISTRAL = "mistral"
+    FAKE = "fake"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -35,6 +42,15 @@ class Settings(BaseSettings):
     embedder: EmbedderKind = EmbedderKind.MISTRAL
     mistral_api_key: SecretStr | None = None
     embedding_model: str = "mistral-embed"
+    chat: ChatKind = ChatKind.MISTRAL
+    # Dated, not `-latest`, so answers and eval numbers only change with a commit.
+    chat_model: str = "mistral-small-2603"
+    relevance_floor: float = Field(
+        default=5e-6,
+        description="Below this top reranker score (0 to 1) a question is 'not found' "
+        "without a chat call. Half the lowest top score of any answerable golden question "
+        "(1.1e-5, measured with real embeddings), so it never blocks an answerable one.",
+    )
     timezone: str = Field(
         default="Europe/Paris",
         description="The owner's time zone: date filters are whole days in it.",

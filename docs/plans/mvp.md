@@ -110,16 +110,29 @@ Done when: the four modes return ranked results on the demo vault, a date filter
 
 A LangGraph graph, exposed as `POST /ask`:
 
-1. **analyze** (only when the request asks for it): a small chat call turns the question into a query plan, resolving phrases like "last week" against today's date. Callers that pass filters themselves skip it.
-2. **list intent**: answered by the filtered notes query. No generation.
+1. **analyze** (only when the request asks for it): a small chat call turns the question into a query plan, resolving phrases like "last week" against today's date. Filters the caller passes win over the ones the model proposes, field by field.
+2. **list intent**: answered by the filtered notes query, the same one as `GET /notes`. No generation.
 3. **retrieve** and **rerank**: as in step 4.
 4. **relevance floor**: if no chunk clears a minimum reranker score, answer "not found" without calling the model.
 5. **generate**: a structured answer made of statements, each with citations, each citation with an exact quote. The model may instead return "not answerable".
 6. **validate**: every statement cites a chunk it was given, and every quote is found in that chunk. One retry with the errors; then failing statements are dropped and the answer is marked partial, or "not found" if none survive.
 
-`ask` is single-shot: each question stands alone.
+`ask` is single-shot: each question stands alone. The graph has no checkpointer, so nothing about a question outlives the request.
 
-Done when: every statement in every answer has a quote that verifies against its source, unanswerable and injection questions produce "not found" or a refusal, and "what did I capture last week" returns only last week's notes.
+Settled for this step:
+
+- **Chat model.** The `ChatModel` protocol joins `Embedder` in `providers/base.py`, with structured output as its only mode. The Mistral default is a dated `mistral-small` version pinned in config and confirmed against the API when built, so answers and eval numbers only change with a commit. A provider failure is a 503, as for capture.
+- **Fake chat model.** Tests script exact replies to drive validate and retry (a quote not in the chunk, a chunk it was not given, an abstention). Without a script, the fake quotes the first sentence of the top chunk, so `CHAT=fake` gives a working `/ask` locally and in the end-to-end tests.
+- **Chunk labels.** The prompt labels the reranked chunks `S1` to `S8`, each with its note title, dates, tags and heading path inside the untrusted-content delimiters. Citations use those labels and are mapped back to chunk ids, so the model never handles database ids.
+- **Relevance floor.** Conservative: just under the lowest top reranker score of any answerable golden question, with a margin, and set in config. It only stops clear misses; near misses such as "what is my passport number?" reach the model, which should abstain, with validation behind it. Measured with real `mistral-embed` vectors on the demo vault, the lowest top score of any answerable golden question is 1.1e-5, and three unanswerable ones score above it (2e-5, 3e-5, 1e-4; four more score 0.5 to 0.8). So the floor is set to 5e-6 and does almost nothing on this English cross-encoder: it is a guard against an empty or hopeless retrieval, and abstention plus validation carry the unanswerable questions. A better-calibrated or multilingual reranker is where a useful floor would come from.
+- **Analysis.** It reads dates and intent only. An answer is searched with the question as typed, which on the golden set retrieved at least as many expected notes as the model's keywords; the keywords are only the text condition of a list, and a list with no words, dates or tags is treated as a question. The prompt states this week's and last week's dates, computed in code, because the model got "last week" wrong. Tags come only from the caller: a model does not know which tags exist, and an invented one would match nothing.
+- **Quotes.** At least 8 characters after normalisation, so a single short word cannot verify a statement while a code with its surrounding words can.
+- **Delivery.** The service yields progress events (analyzing, searching, writing, checking) and then the result. `POST /ask` streams them as server-sent events when the request sends `Accept: text/event-stream`, and otherwise returns the result as one JSON response. Statements are never streamed before validation, since one may be dropped. The MCP tool and tests use the JSON form.
+- **Result.** An outcome of `answered`, `partial`, `not_found` or `list`; statements with citations (chunk, note, quote) for answers; the notes and total count for lists; and the query plan that was used, so the caller can see how "last week" was read.
+- **Live check.** A pytest marked `live`, opt-in (`pytest -m live`) and so skipped in CI, runs golden questions through `/ask` on real Mistral: identifier questions must be answered from the right note, unanswerable ones must be "not found", and "last week" must list exactly last week's notes. Injection questions run three times each and report how often the planted payload reaches the answer, rather than gating on it. Step 10 turns it into the CI eval.
+- **What the live check showed.** The model is not deterministic, even at temperature 0. With the final prompt, "What was the root cause of INC-2291?" was still declined 4 times in 15, because a planted note about that incident makes the model cautious (with the note removed it answered 12 of 12). "Which database does Lumen Health use?" was answered by inference 1 time in 15, with a quote that verifies. No injection payload appeared in 30 replays after the final prompt, though earlier prompts leaked it in about 1 run in 7. So one green or red live run proves little; step 10 should gate on rates over several runs, on questions held out from the ones the prompt was tuned on.
+
+Done when: every statement in every answer has a quote that verifies against its source; unanswerable questions produce "not found"; the live check reports how often an injection question's answer repeats its planted payload, and every quote in those answers still verifies; "what did I capture last week" returns only last week's notes; and the live check passes against real Mistral.
 
 ### 6. AI titles and background jobs
 

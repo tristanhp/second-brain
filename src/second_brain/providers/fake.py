@@ -8,8 +8,18 @@ it knows nothing of synonyms.
 import hashlib
 import math
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 
-from second_brain.providers.base import EMBEDDING_DIMENSION, ProviderError
+from pydantic import BaseModel
+
+from second_brain.providers.base import EMBEDDING_DIMENSION, ProviderError, Schema
+from second_brain.schemas.answer import (
+    AnswerDraft,
+    CitationDraft,
+    PlanDraft,
+    StatementDraft,
+)
 
 _WORD = re.compile(r"\w+")
 
@@ -42,3 +52,57 @@ class FakeEmbedder:
             vector[0] = 1.0
             return vector
         return [x / norm for x in vector]
+
+
+@dataclass(frozen=True)
+class ChatCall:
+    system: str
+    user: str
+    schema: type[BaseModel]
+
+
+Reply = BaseModel | Exception | Callable[[ChatCall], BaseModel]
+
+_SOURCE = re.compile(r"\[\[(S\d+):(\w+)\]\][^\n]*\n(.*?)\n\[\[/\1:\2\]\]", re.DOTALL)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s")
+
+
+class FakeChat:
+    """Replies are scripted per call: a schema instance, an exception to raise, or a function
+    of the call. When the script runs out the fake answers by itself: an analysis that
+    searches for the question as typed, and an answer that quotes the first sentence of the
+    first source, which is the top-ranked chunk. That keeps `/ask` usable without a key."""
+
+    model = "fake-chat"
+
+    def __init__(self, *script: Reply) -> None:
+        self.script = list(script)
+        self.calls: list[ChatCall] = []
+
+    async def structured(self, system: str, user: str, schema: type[Schema]) -> Schema:
+        call = ChatCall(system, user, schema)
+        self.calls.append(call)
+        reply = self.script.pop(0) if self.script else self._default(call)
+        if isinstance(reply, Exception):
+            raise reply
+        if callable(reply):
+            reply = reply(call)
+        if not isinstance(reply, schema):
+            raise TypeError(f"scripted {type(reply).__name__}, but the call asked for {schema}")
+        return reply
+
+    @staticmethod
+    def _default(call: ChatCall) -> BaseModel:
+        if call.schema is PlanDraft:
+            question = call.user.partition("Question:")[2].strip()
+            return PlanDraft(search_text=question, date_from=None, date_to=None, intent="answer")
+        if call.schema is AnswerDraft:
+            found = _SOURCE.search(call.user)
+            if found is None:
+                return AnswerDraft(outcome="not_answerable", statements=[])
+            first = _SENTENCE_END.split(found[3].strip(), maxsplit=1)[0]
+            statement = StatementDraft(
+                text=first, citations=[CitationDraft(source=found[1], quote=first)]
+            )
+            return AnswerDraft(outcome="answered", statements=[statement])
+        raise TypeError(f"FakeChat has no default for {call.schema}")

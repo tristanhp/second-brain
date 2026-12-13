@@ -8,6 +8,7 @@ docker compose database), migrates it to head, and drops it afterwards.
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import date
 
 import httpx
 import psycopg
@@ -20,7 +21,7 @@ from sqlalchemy.engine import make_url
 
 from second_brain.config import Settings
 from second_brain.main import create_app
-from second_brain.providers.fake import FakeEmbedder
+from second_brain.providers.fake import FakeChat, FakeEmbedder
 
 DEFAULT_URL = "postgresql+psycopg://second_brain:second_brain@localhost:5432/second_brain"
 
@@ -63,9 +64,20 @@ def embedder() -> FakeEmbedder:
 
 
 @pytest.fixture
-async def app(database_url: str, embedder: FakeEmbedder) -> AsyncIterator[FastAPI]:
-    """The app on a clean database, with the deterministic fake embedder."""
-    application = create_app(Settings(database_url=database_url), embedder=embedder)
+def chat() -> FakeChat:
+    return FakeChat()
+
+
+@pytest.fixture
+async def app(database_url: str, embedder: FakeEmbedder, chat: FakeChat) -> AsyncIterator[FastAPI]:
+    """The app on a clean database, with the deterministic fakes and "today" fixed at the
+    demo vault's date."""
+    application = create_app(
+        Settings(database_url=database_url),
+        embedder=embedder,
+        chat=chat,
+        today=lambda: date(2026, 11, 20),
+    )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
             await conn.execute(text("TRUNCATE notes CASCADE"))
