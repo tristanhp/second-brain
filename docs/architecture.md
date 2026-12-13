@@ -64,7 +64,7 @@ The REST API and the MCP server are two thin adapters over the same service laye
 src/second_brain/
   config.py        settings from environment (pydantic-settings)
   db/              engine, ORM models, session handling
-  schemas/         Pydantic request, response and answer models
+  schemas/         Pydantic request, response and answer models (answer.py: model drafts, /ask result)
   services/
     notes.py       capture, edit, delete, restore, version history
     titling.py     AI title generation and re-indexing
@@ -203,7 +203,7 @@ QueryPlan  search_text, date_from, date_to, tags[], intent (answer | list)
 There are two ways to get one:
 
 - **From the caller.** `ask` and `search` accept `from`, `to` and `tags`. An agent calling over MCP understands the question already and fills these in itself. No extra model call.
-- **From the analysis step.** When the request sets `analyze: true`, which the web page does, a small chat call turns the typed question into a plan using structured output. It is given today's date and the owner's time zone so "last week" resolves correctly.
+- **From the analysis step.** When the request sets `analyze: true`, which the web page does, a small chat call turns the typed question into a plan using structured output. It is given today's date, the owner's time zone and the dates of this week and last week, computed in code because a small model gets them wrong. An answer is then searched with the question as typed, which retrieves slightly better than the model's keywords; the keywords are only the text condition of a list. It fills no tags, and a "list" with no words, dates or tags is treated as a question. Filters the caller also passes win over the model's, field by field.
 
 The analysis step reads only the question, never note text, so a note cannot influence it.
 
@@ -243,21 +243,25 @@ A LangGraph graph: **analyze** (optional) **→ retrieve → rerank → generate
 ```
 Answer     outcome (answered | not_answerable), statements[]
 Statement  text, citations[]
-Citation   chunk_id, quote
+Citation   source (S1..S8), quote
 ```
 
-Retrieved chunks are placed in the prompt inside delimiters and labelled as untrusted content. The graph has no tools, so even a successful injection can only produce a wrong answer, and the guards below and the injection evals exist to catch that.
+Retrieved chunks are placed in the prompt inside delimiters and labelled as untrusted content, each under a short label (`S1` to `S8`) with its note title, dates, tags and heading path. Citations name the label and are mapped back to chunk ids after generation, so the model never handles database ids. The graph has no tools, so even a successful injection can only produce a wrong answer, and the guards below and the injection evals exist to catch that.
+
+The graph has no checkpointer: `ask` is single-shot and nothing about a question outlives the request. The service yields progress events (analyzing, searching, writing, checking) and then the result, which has an outcome of `answered`, `partial`, `not_found` or `list` and carries the query plan it used. `POST /ask` streams those events as server-sent events when the request sends `Accept: text/event-stream` and otherwise returns the result as one JSON response; the MCP tool uses the JSON form. Statements are never streamed before validation, since one may still be dropped.
 
 ### Guards against invented answers
 
 No pipeline can promise zero hallucination. This one stacks four checks and measures what gets through.
 
-1. **Relevance floor.** If no chunk clears a minimum reranker score, the answer is "not found" and the chat model is never called. The floor is tuned on the unanswerable questions in the golden set.
+1. **Relevance floor.** If no chunk clears a minimum reranker score, the answer is "not found" and the chat model is never called. The floor is conservative: just under the lowest top score of any answerable golden question, with a margin. It stops clear misses only and leaves near misses to abstention and validation, so it never turns an answerable question into "not found". On the demo vault with `mistral-embed`, that floor is 5e-6: the English cross-encoder scores paraphrased questions as low as 1e-5, in the same range as unanswerable ones, so it separates little. Abstention is the guard that does the work.
 2. **Abstention.** The model can return `not_answerable` instead of statements.
 3. **Citations.** Every statement must cite at least one chunk, and it must be one of the chunks the model was given.
-4. **Verified quotes.** Every citation carries an exact quote, checked by string match against the chunk's stored text after normalising whitespace, case and typographic quotes. Quotes below a minimum length are rejected.
+4. **Verified quotes.** Every citation carries an exact quote, checked by string match against the chunk's stored text after normalising whitespace, case and typographic quotes. Quotes shorter than 8 characters after normalising are rejected.
 
 On a validation failure the model gets one retry with the errors. After that, statements that still fail are dropped and the answer is marked partial; if none survive, the answer is "not found".
+
+None of this stops a model from repeating a note's planted instruction as a fact, with a quote that verifies. The prompt tells it to ignore text addressed to a model, which lowers the rate, and the injection eval measures what remains.
 
 A verified quote proves the source says those words. It does not prove the statement follows from them; that is the job of the faithfulness judge in v2.
 
@@ -277,12 +281,14 @@ Plus one embedding call for the question whenever vector search runs. Capture co
 - Synthesis is bounded by the 8 chunks the model reads. A very broad question gets an answer from the best 8, not from everything.
 - Questions that need two lookups in sequence ("who did I meet at the event I went to after the Paris trip?") are not handled.
 - Counts and exhaustive lists are only reliable through list intent.
+- Answers are not repeatable: the chat model varies between identical calls, even with a fixed seed. Retrieval, reranking and quote checking do repeat.
+- A verified quote does not prove the statement follows from it, and a note's planted instruction can make the model decline or repeat it. The measurements and ideas to try are in the [MVP plan](plans/mvp.md#5-sourced-answers).
 
 ## Providers
 
 | Role | Model | Notes |
 |---|---|---|
-| Chat | A Mistral small-tier model, name set in config | Needs structured output. |
+| Chat | A dated `mistral-small` version, pinned in config | Needs structured output. Pinned so answers and eval numbers only change with a commit. |
 | Embeddings | `mistral-embed`, 1024 dimensions | **Verify** dimension and context length before the first migration. |
 | Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2`, int8 ONNX, pinned by revision and sha256 in config | Local, not a Mistral model. Chosen to run on a laptop CPU. **Verify** its latency on the target host at step 11, and benchmark a larger model there if it allows. |
 | Speech (v2) | Voxtral | Same provider module. |

@@ -48,13 +48,24 @@ Search it, with the modes `fts`, `vector`, `hybrid` and `hybrid%2Brerank` (the d
 curl 'http://127.0.0.1:8000/search?q=boiler+error+F28'
 ```
 
+Ask it a question. You get statements, each with a quote that was checked against its source note. Send `Accept: text/event-stream` to watch the progress, and set `"analyze": true` to let a model read dates out of the question ("last week"). `CHAT=fake` answers offline by quoting the top source:
+
+```bash
+curl -s localhost:8000/ask -H 'content-type: application/json' \
+  -d '{"question": "What does error F28 mean on the Calora ZX-24?"}'
+```
+
 Checks, as run in CI:
 
 ```bash
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
 
-Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end.
+Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end. A separate check runs the answering graph against the real Mistral models on the demo vault; it costs a few cents, so it is opt-in:
+
+```bash
+uv run pytest -m live
+```
 
 ## Design
 

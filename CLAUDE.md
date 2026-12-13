@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault) and 3 (capture, indexing and versions) are merged. Step 4, retrieval, is in progress on `step-4-retrieval`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions) and 4 (retrieval) are merged. Step 5, sourced answers, is in progress on `step-5-answering`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -30,6 +30,7 @@ uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder (needs MISTRAL_API_KEY or EMBEDDER=fake)
 docker compose up --build                    # everything in containers, serves :8000/health
+uv run pytest -m live                        # answering against real Mistral (needs a key, costs a little)
 ```
 
 The full check, identical to CI. Run it before every push:
