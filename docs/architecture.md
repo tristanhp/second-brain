@@ -281,6 +281,8 @@ Plus one embedding call for the question whenever vector search runs. Capture co
 - Synthesis is bounded by the 8 chunks the model reads. A very broad question gets an answer from the best 8, not from everything.
 - Questions that need two lookups in sequence ("who did I meet at the event I went to after the Paris trip?") are not handled.
 - Counts and exhaustive lists are only reliable through list intent.
+- Answers are not repeatable: the chat model varies between identical calls, even with a fixed seed. Retrieval, reranking and quote checking do repeat.
+- A verified quote does not prove the statement follows from it, and a note's planted instruction can make the model decline or repeat it. The measurements and ideas to try are in the [MVP plan](plans/mvp.md#5-sourced-answers).
 
 ## Providers
 
