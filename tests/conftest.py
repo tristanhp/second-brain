@@ -77,6 +77,8 @@ async def app(database_url: str, embedder: FakeEmbedder, chat: FakeChat) -> Asyn
         embedder=embedder,
         chat=chat,
         today=lambda: date(2026, 11, 20),
+        # Tests drive the queue themselves with `app.state.worker.drain()`.
+        run_worker=False,
     )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:

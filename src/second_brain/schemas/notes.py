@@ -26,7 +26,8 @@ class NoteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    title: str | None
+    title: str | None = Field(description="The owner's title, if they gave one")
+    ai_title: str | None = Field(description="Generated in the background, shortly after capture")
     content: str
     tags: list[str]
     kind: str

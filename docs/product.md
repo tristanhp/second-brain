@@ -30,10 +30,10 @@ A quick capture rarely has a useful title, and a note is found largely through i
 
 - Every note gets an **AI title**: a specific, descriptive phrase naming the topic and the key fact, at most 80 characters, in the note's language. "idea for tmrw" becomes "Use prepaid Mistral credits as the demo spend cap".
 - A note can also have a **human title**, if you typed one or the uploaded file starts with a heading. It is never overwritten.
-- What you see: your title when there is one, otherwise the AI title with a small marker. You can edit either.
+- What you see: your title when there is one, otherwise the AI title with a small marker. Editing an AI title makes it your title; clear yours and the AI title shows again.
 - What search uses: both.
-- Capture does not wait for it. The note is saved and searchable at once under its first line, and the AI title appears a few seconds later. If the model is unavailable, the note stays as it is and the title is retried.
-- Editing a note's content refreshes its AI title.
+- Capture does not wait for it. The note is saved and searchable at once under its first line, and the AI title appears a few seconds later. If the model is unavailable, the note stays as it is and the title is retried a few times.
+- Editing a note's content refreshes its AI title. The old one stays until the new one is ready.
 
 The MVP generates a title and nothing else. A one-line summary, the questions a note answers, tags and people are v2.
 

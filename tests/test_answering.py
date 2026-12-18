@@ -247,7 +247,10 @@ async def test_below_the_floor_the_model_is_never_called(
     database_url: str, vault: FastAPI, chat: FakeChat
 ) -> None:
     strict = create_app(
-        Settings(database_url=database_url, relevance_floor=1.1), embedder=FakeEmbedder(), chat=chat
+        Settings(database_url=database_url, relevance_floor=1.1),
+        embedder=FakeEmbedder(),
+        chat=chat,
+        run_worker=False,
     )
     async with (
         strict.router.lifespan_context(strict),
@@ -448,7 +451,9 @@ async def test_an_unexpected_failure_during_a_stream_is_an_error_event_without_d
 
 async def test_without_a_key_ask_is_a_503_not_a_crash(database_url: str, vault: FastAPI) -> None:
     keyless = create_app(
-        Settings(database_url=database_url, mistral_api_key=None), embedder=FakeEmbedder()
+        Settings(database_url=database_url, mistral_api_key=None),
+        embedder=FakeEmbedder(),
+        run_worker=False,
     )
     async with (
         keyless.router.lifespan_context(keyless),

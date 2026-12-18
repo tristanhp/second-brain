@@ -4,12 +4,16 @@ Every write follows the same path (docs/architecture.md, "Capture and indexing")
 normalise and hash, chunk, embed in one batched call, and only then open a transaction
 that writes the note, appends the version and replaces the chunks. No transaction is held
 across the network call, and a provider failure stores nothing.
+
+The same transaction queues a titling job when the content or URL is new. The job's result
+comes back through `set_ai_title`, which re-indexes the note under the new title.
 """
 
 import hashlib
 import json
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -22,11 +26,14 @@ from second_brain.db.models import Chunk, Note, NoteVersion
 from second_brain.providers.base import Embedder
 from second_brain.services.chunking import TokenCounter, chunk_markdown, embedding_text
 from second_brain.services.filters import OR_TSQUERY, note_filters
+from second_brain.services.jobs import discard_jobs, enqueue_title
 from second_brain.services.query_plan import QueryPlan
 
 THOUGHT_MAX_CHARS = 280
 TITLE_MAX_CHARS = 80
 KINDS = ("thought", "note", "link")
+# Another writer can get in while an edit is being embedded; each try starts from fresh.
+_REWRITE_TRIES = 3
 
 _URL = re.compile(r"^https?://\S+$")
 _HEADING_LINE = re.compile(r"^#{1,6}\s", re.MULTILINE)
@@ -120,8 +127,13 @@ def normalise(draft: NoteDraft) -> Fields:
     return Fields(title=title, content=content, tags=tags, kind=kind, source_url=url)
 
 
-def index_title(fields: Fields) -> str:
-    """The title chunks are indexed under: the human title, else the note's first line."""
+def index_title(fields: Fields, ai_title: str | None = None) -> str:
+    """The title chunks are indexed under: the human and AI titles together, and the note's
+    first line while it has neither."""
+    if ai_title:
+        if fields.title and fields.title.casefold() != ai_title.casefold():
+            return f"{fields.title} | {ai_title}"
+        return ai_title
     if fields.title:
         return fields.title
     first_line = next((line for line in fields.content.splitlines() if line.strip()), "")
@@ -138,12 +150,14 @@ class NoteService:
         *,
         duplicate_window_minutes: int = 5,
         timezone: ZoneInfo | None = None,
+        on_job_queued: Callable[[], None] = lambda: None,
     ) -> None:
         self._sessions = session_factory
         self._embedder = embedder
         self._window = duplicate_window_minutes
         self._count_tokens = count_tokens
         self._timezone = timezone or ZoneInfo("UTC")
+        self._on_job_queued = on_job_queued
 
     # --- reads -----------------------------------------------------------------------
 
@@ -217,6 +231,8 @@ class NoteService:
             await session.flush()
             await _append_version(session, note, fields, author)
             _replace_chunks(session, note, chunks)
+            await enqueue_title(session, note.id)
+        self._on_job_queued()
         return note, True
 
     async def update(
@@ -246,6 +262,29 @@ class NoteService:
             note = await _live_note(session, note_id, lock=True)
             note.deleted_at = datetime.now(UTC)
             await session.execute(delete(Chunk).where(Chunk.note_id == note_id))
+            await discard_jobs(session, note_id)
+
+    async def set_ai_title(self, read: Note, ai_title: str) -> bool:
+        """Store the title generated from `read` and re-index the note under it, finishing
+        its job. Returns False, storing nothing, if the note has moved on since.
+
+        Derived data: no version is added and `updated_at` does not move.
+        """
+        unchanged = read.ai_title == ai_title
+        chunks = [] if unchanged else await self._embed(_fields(read), ai_title)
+        async with self._sessions.begin() as session:
+            note = await session.scalar(select(Note).where(Note.id == read.id).with_for_update())
+            if note is None or note.deleted_at is not None:
+                await discard_jobs(session, read.id)
+                return True
+            if note.version != read.version or (unchanged and note.ai_title != ai_title):
+                return False
+            if not unchanged:
+                note.ai_title = ai_title
+                await session.execute(delete(Chunk).where(Chunk.note_id == note.id))
+                _replace_chunks(session, note, chunks)
+            await discard_jobs(session, note.id)
+        return True
 
     async def import_note(
         self,
@@ -274,6 +313,8 @@ class NoteService:
                 await session.flush()
                 await _append_version(session, note, fields, "import")
                 _replace_chunks(session, note, chunks)
+                await enqueue_title(session, note.id)
+            self._on_job_queued()
             return ImportStatus.CREATED
         if existing.deleted_at is not None:
             return ImportStatus.SKIPPED_DELETED
@@ -286,8 +327,8 @@ class NoteService:
 
     # --- internals -------------------------------------------------------------------
 
-    async def _embed(self, fields: Fields) -> list[Chunk]:
-        title = index_title(fields)
+    async def _embed(self, fields: Fields, ai_title: str | None = None) -> list[Chunk]:
+        title = index_title(fields, ai_title)
         pieces = chunk_markdown(fields.content, self._count_tokens, title=title)
         vectors = await self._embedder.embed_documents(
             [embedding_text(title, piece) for piece in pieces]
@@ -313,26 +354,40 @@ class NoteService:
         base_version: int | None,
         updated_at: datetime | None = None,
     ) -> Note:
-        async with self._sessions() as session:
-            current = await _live_note(session, note_id)
-        if base_version is not None and current.version != base_version:
-            raise VersionConflictError(current)
-        if current.content_hash == fields.content_hash:
-            return current
-        chunks = await self._embed(fields)
-        async with self._sessions.begin() as session:
-            note = await _live_note(session, note_id, lock=True)
-            # Re-check under the row lock: another writer may have got in while we embedded.
-            expected = base_version if base_version is not None else current.version
-            if note.version != expected:
-                raise VersionConflictError(note)
-            for column, value in _columns(fields).items():
-                setattr(note, column, value)
-            note.updated_at = updated_at or datetime.now(UTC)
-            await _append_version(session, note, fields, author)
-            await session.execute(delete(Chunk).where(Chunk.note_id == note_id))
-            _replace_chunks(session, note, chunks)
-        return note
+        for _ in range(_REWRITE_TRIES):
+            async with self._sessions() as session:
+                current = await _live_note(session, note_id)
+            if base_version is not None and current.version != base_version:
+                raise VersionConflictError(current)
+            if current.content_hash == fields.content_hash:
+                return current
+            # The old AI title stays in the index until the new job replaces it.
+            chunks = await self._embed(fields, current.ai_title)
+            retitle = (fields.content, fields.source_url) != (current.content, current.source_url)
+            async with self._sessions.begin() as session:
+                note = await _live_note(session, note_id, lock=True)
+                # Re-check under the row lock: another writer may have got in meanwhile.
+                expected = base_version if base_version is not None else current.version
+                if note.version != expected:
+                    raise VersionConflictError(note)
+                if note.ai_title != current.ai_title:
+                    continue  # titled while we embedded: embed again under the new title
+                for column, value in _columns(fields).items():
+                    setattr(note, column, value)
+                note.updated_at = updated_at or datetime.now(UTC)
+                await _append_version(session, note, fields, author)
+                await session.execute(delete(Chunk).where(Chunk.note_id == note_id))
+                _replace_chunks(session, note, chunks)
+                if retitle:
+                    await enqueue_title(session, note_id)
+            if retitle:
+                self._on_job_queued()
+            return note
+        raise VersionConflictError(current)
+
+
+def _fields(note: Note) -> Fields:
+    return Fields(note.title, note.content, list(note.tags), note.kind, note.source_url)
 
 
 def _columns(fields: Fields) -> dict[str, object]:

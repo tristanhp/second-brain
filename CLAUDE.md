@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions) and 4 (retrieval) are merged. Step 5, sourced answers, is in progress on `step-5-answering`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval) and 5 (sourced answers) are merged. Step 6, AI titles and background jobs, is in progress on `step-6-ai-titles`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -28,9 +28,10 @@ docker compose up -d db                      # Postgres for tests and local runs
 uv run sb fetch-reranker                     # once: the reranker model, needed by app and tests
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
-uv run sb import demo_vault                  # load a markdown folder (needs MISTRAL_API_KEY or EMBEDDER=fake)
+uv run sb import demo_vault                  # load a markdown folder and title it (needs MISTRAL_API_KEY, or EMBEDDER=fake CHAT=fake)
+uv run sb run-jobs                           # run queued titling jobs; --retry-failed for given-up ones
 docker compose up --build                    # everything in containers, serves :8000/health
-uv run pytest -m live                        # answering against real Mistral (needs a key, costs a little)
+uv run pytest -m live                        # answering and titling against real Mistral (needs a key, costs a little)
 ```
 
 The full check, identical to CI. Run it before every push:

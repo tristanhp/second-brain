@@ -85,7 +85,7 @@ src/second_brain/
   mcp/             MCP tool definitions
   web/             the static page
   evals/           golden set runner and metrics
-  cli.py           import, re-embed, create-token, set-password
+  cli.py           import, run-jobs, re-embed, create-token, set-password
 migrations/        Alembic
 demo_vault/        invented notes (see demo-vault.md)
 evals/             golden questions and, later, the cached embeddings; the runner lives in src/second_brain/evals
@@ -113,7 +113,7 @@ app_meta         key, value                        (embedding model and dimensio
 ```
 
 - `notes` holds the current state. Every write appends the new state to `note_versions`, with `author` recording who made it (`owner`, `import`, or an MCP client name).
-- `title` is the human title and may be empty. `ai_title` is generated. It is derived data, like an embedding: changing it does not create a version.
+- `title` is the human title and may be empty. `ai_title` is generated. It is derived data, like an embedding: changing it does not create a version or move `updated_at`. Only the titling job writes it; an owner who edits an AI title is setting the human title.
 - `kind` is `thought`, `note` or `link`. A link note stores its URL in `source_url` and the owner's comment as content; the page is not fetched in the MVP.
 - Only the current version is chunked and indexed. History is readable and restorable, not searchable.
 - Restoring a version is a new write, so history is append-only.
@@ -146,21 +146,23 @@ Re-import is additive. The app is the source of truth, so a note whose file has 
 
 Capture indexes the note at once, using the human title if there is one and the first line otherwise. A background job then gives it an AI title:
 
-1. One small chat call reads the note and returns structured output with a single field: a title of at most 80 characters.
+1. One small chat call reads the note's content and URL and returns structured output with a single field: a title of at most 80 characters.
 2. The title is cleaned: no markdown, no URLs, one line.
-3. `notes.ai_title` and the title text on the note's chunks are updated, and the chunks are re-embedded, since the title is part of the embedded text.
+3. The note is chunked and embedded again, since the titles are part of the embedded text and count towards the chunk size. Then one transaction writes `notes.ai_title` and replaces the chunks, provided the note is still at the version the job read; otherwise the job starts over.
 
-The text indexed with each chunk is the human title, the AI title and the heading path together.
+The text indexed with each chunk is the human title, the AI title and the heading path together. On an untitled note the AI title takes the place of the first line.
 
 Every note is embedded twice as a result, once at capture and once after titling. At this scale that is a fraction of a cent per note, and it keeps the note searchable immediately.
 
-Jobs live in a `jobs` table. A loop inside the app process claims them with `SELECT ... FOR UPDATE SKIP LOCKED`, retries failures with a backoff, and gives up after a few attempts, leaving the note as captured. Editing a note's content enqueues a new titling job; a pending job for the same note is reused instead of duplicated.
+Jobs live in a `jobs` table. A loop inside the app process claims them with `SELECT ... FOR UPDATE SKIP LOCKED`, retries failures with a backoff, and after five attempts marks the job failed, leaving the note as captured. `sb run-jobs --retry-failed` queues failed jobs again. An edit that changes the content or URL enqueues a new titling job, and the old AI title stays until it is replaced; a note never has two unfinished jobs.
+
+The loop does not poll, because regular queries would keep a serverless database awake. A capture or edit signals it in memory; it drains the queue, then sleeps until the earliest `run_after`, or until the next signal if nothing is queued. Jobs queued by another process wait for that signal or a restart, so `sb import` drains the queue itself before it exits.
 
 The table is the queue and the loop is only its consumer, so a job outlives the process that should have run it. Claiming a job moves its `run_after` forward by a lease; a job whose process stopped mid-run is claimed again once the lease runs out. The loop starts with the app and runs while it is up, which is all the scale-to-zero option needs (see [Hosting options](#hosting-options)).
 
 This is the one place where a model reads a note outside of answering a question, so the same rule applies: the note is delimited as untrusted, the model has no tools, and the only thing it can produce is a short title. The injection notes in the demo vault are checked here as well.
 
-In the benchmark, AI titles are cached in the repo by content hash like embeddings, so CI stays deterministic, and retrieval is reported with and without them.
+In the benchmark, AI titles are cached in the repo by a hash of the content and URL they are made from, so CI stays deterministic, and retrieval is reported with and without them.
 
 ## RAG pipeline
 
@@ -391,7 +393,7 @@ The personal deployment is set up by hand at the end of the MVP. Terraform and t
 
 - **OAuth scope.** It is the piece most likely to overrun. API-token auth on `/mcp` ships first so the MCP server is usable before OAuth is finished.
 - **Capture depends on Mistral being up**, because the first embedding is inline. Accepted for the MVP. The job table now exists, so moving that embedding into a job is a small change if it hurts in daily use.
-- **AI titles can be wrong or bland.** A poor title is embedded with every chunk of its note. The with-and-without benchmark shows whether titles help on balance, and the owner can edit any title.
+- **AI titles can be wrong or bland.** A poor title is embedded with every chunk of its note. The with-and-without benchmark shows whether titles help on balance, and the owner can put their own title over it.
 - **Quote checking will cost some answers.** A model that paraphrases instead of quoting fails validation, so some answerable questions will come back partial or "not found". The on-demand evals measure this; if the rate is too high, the fallback is per-statement citations without quotes.
 - **Reranker on small hardware.** It adds memory and CPU time to every question. Latency is measured on the real host before the size is fixed.
 - **Wake-up time, if the app scales to zero.** The first request after a quiet spell waits for the container and then the database. Quick capture from the phone feels it most, and an MCP client may time out on the first call. If it is too slow, the always-on option is the fallback, with no code change.

@@ -176,11 +176,44 @@ async def test_cli_imports_a_folder_with_one_command(
     (tmp_path / "one.md").write_text("a note from the command line", encoding="utf-8")
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("EMBEDDER", "fake")
+    monkeypatch.setenv("CHAT", "fake")
     get_settings.cache_clear()
     try:
-        code = await cli._import(tmp_path, quiet=True)
+        code = await cli._import(tmp_path, quiet=True, titles=True)
     finally:
         get_settings.cache_clear()
 
     assert code == 0
+    assert await _scalar(app, "SELECT ai_title FROM notes") == "About a note from the command line"
+    assert await _scalar(app, "SELECT count(*) FROM jobs") == 0
     assert await _scalar(app, "SELECT count(*) FROM notes") == 1
+
+
+async def test_cli_can_leave_titles_queued_and_run_them_later(
+    app: FastAPI,
+    database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from second_brain import cli
+
+    (tmp_path / "one.md").write_text("title me later", encoding="utf-8")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("EMBEDDER", "fake")
+    monkeypatch.setenv("CHAT", "fake")
+    get_settings.cache_clear()
+    try:
+        assert await cli._import(tmp_path, quiet=True, titles=False) == 0
+        assert await _scalar(app, "SELECT count(*) FROM jobs") == 1
+        async with app.state.engine.begin() as conn:
+            await conn.execute(text("UPDATE jobs SET status = 'failed', attempts = 5"))
+
+        assert await cli._run_jobs(retry_failed=False, quiet=True) == 0
+        assert await _scalar(app, "SELECT ai_title FROM notes") is None
+        assert await cli._run_jobs(retry_failed=True, quiet=True) == 0
+    finally:
+        get_settings.cache_clear()
+
+    assert await _scalar(app, "SELECT ai_title FROM notes") == "About title me later"
+    assert "1 titled, 0 still queued, 0 given up" in capsys.readouterr().out

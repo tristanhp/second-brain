@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Capture, indexing, versions and retrieval are in place; sourced answers are next.
+> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers and AI titles are in place; authentication is next.
 
 ## Development
 
@@ -41,6 +41,12 @@ uv run sb import demo_vault
 ```
 
 Re-running it is safe: unchanged files are skipped and changed ones become new versions.
+
+Every note also gets an AI title, written in the background. The import does this itself after saving the notes (`--no-titles` leaves them queued), which needs the same key; offline, set `CHAT=fake`. To run what is queued, or to retry titles that were given up on:
+
+```bash
+uv run sb run-jobs --retry-failed
+```
 
 Search it, with the modes `fts`, `vector`, `hybrid` and `hybrid%2Brerank` (the default), and optional `from`, `to` and `tags`:
 
