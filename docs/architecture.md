@@ -337,11 +337,13 @@ Tokens are stored hashed and can be revoked from the web page. The Python MCP SD
 
 ## MCP server
 
-Mounted at `/mcp` over streamable HTTP, stateless. Tools: `search`, `ask`, `list_notes`, `capture`, `get_note`. `capture` needs `notes:write`; the others need `notes:read`.
+Mounted at `/mcp` over streamable HTTP, stateless. Tools: `search`, `ask`, `list_notes`, `capture`, `get_note`. `capture` needs `notes:write`; the others need `notes:read`. All five are always listed; calling one the credential lacks the scope for returns a tool error that names the scope.
 
-`search`, `ask` and `list_notes` take date and tag filters, and their descriptions tell the agent to fill them in from the user's question. The MCP path never runs the analysis step.
+`/mcp` accepts a bearer token and nothing else, never a cookie. It uses the same `bearer_principal` function as the REST routes, so one function decides what a credential is worth, and a write records `token:<name>` as its author. The SDK's session manager runs in a task of its own, started and stopped by the app's lifespan.
 
-Tool results contain note text. They are returned in a structure that separates note content from metadata, so a client can tell which part is untrusted.
+`search`, `ask` and `list_notes` take `date_from`, `date_to` and `tags`, and their descriptions tell the agent to fill them in from the user's question. The MCP path never runs the analysis step.
+
+Tool results contain note text. Each tool declares an output schema and returns structured content that keeps note text (`content`, `text`, `quote`) apart from metadata. The text block that accompanies it, for clients that read only text, fences each note body between markers carrying a random key, so a note cannot close its own fence.
 
 ## Deployment
 

@@ -20,6 +20,8 @@ from second_brain.auth.sessions import SessionService
 from second_brain.auth.tokens import TokenService
 from second_brain.config import AppMode, Settings, get_settings
 from second_brain.db.engine import create_engine, create_session_factory
+from second_brain.mcp.server import mount as mount_mcp
+from second_brain.mcp.server import running as running_mcp
 from second_brain.providers.base import ChatModel, Embedder, ProviderError
 from second_brain.providers.factory import build_chat, build_embedder
 from second_brain.services.answering import AnswerService
@@ -95,7 +97,8 @@ def create_app(
             else None
         )
         try:
-            yield
+            async with running_mcp(mcp):
+                yield
         finally:
             if loop:
                 loop.cancel()
@@ -105,6 +108,7 @@ def create_app(
 
     app = FastAPI(title="Second Brain", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    mcp = mount_mcp(app)
     app.include_router(health.router)
     app.include_router(auth_api.router)
     app.include_router(tokens_api.router)

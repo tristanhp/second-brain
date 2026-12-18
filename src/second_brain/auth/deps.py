@@ -47,17 +47,22 @@ def check_origin(request: Request, *, required: bool) -> None:
         raise HTTPException(403, "Cross-origin request refused")
 
 
+async def bearer_principal(tokens: TokenService, header: str) -> Principal:
+    """Who an `Authorization` header names. Shared by the REST routes and `/mcp`, so one
+    function decides what a bearer credential is worth."""
+    scheme, _, value = header.partition(" ")
+    if scheme.lower() != "bearer" or not value.strip():
+        raise _unauthorized("Use an Authorization: Bearer token")
+    token = await tokens.authenticate(value.strip())
+    if token is None:
+        raise _unauthorized("Invalid, expired or revoked token")
+    return Principal(f"token:{token.name}", frozenset(token.scopes), "token")
+
+
 async def authenticate(request: Request, response: Response) -> Principal:
     header = request.headers.get("authorization")
     if header is not None:
-        scheme, _, value = header.partition(" ")
-        if scheme.lower() != "bearer" or not value.strip():
-            raise _unauthorized("Use an Authorization: Bearer token")
-        tokens: TokenService = request.app.state.tokens
-        token = await tokens.authenticate(value.strip())
-        if token is None:
-            raise _unauthorized("Invalid, expired or revoked token")
-        return Principal(f"token:{token.name}", frozenset(token.scopes), "token")
+        return await bearer_principal(request.app.state.tokens, header)
 
     cookie = request.cookies.get(COOKIE_NAME)
     if cookie is None:
