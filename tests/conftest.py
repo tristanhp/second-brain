@@ -106,7 +106,7 @@ async def app(database_url: str, embedder: FakeEmbedder, chat: FakeChat) -> Asyn
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
             await conn.execute(text("TRUNCATE notes CASCADE"))
-            await conn.execute(text("TRUNCATE api_tokens, login_attempts"))
+            await conn.execute(text("TRUNCATE api_tokens, login_attempts, oauth_clients CASCADE"))
             await conn.execute(text("UPDATE auth_state SET session_epoch = 1"))
         yield application
 

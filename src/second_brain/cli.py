@@ -1,10 +1,12 @@
-"""The `sb` command line: import notes, run queued jobs, manage tokens, fetch the reranker."""
+"""The `sb` command line: import notes, run queued jobs, manage tokens and OAuth grants, fetch
+the reranker."""
 
 import argparse
 import asyncio
 import getpass
 import re
 import sys
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -12,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from second_brain.auth.oauth import OAuthService
 from second_brain.auth.passwords import hash_password
 from second_brain.auth.sessions import SessionService
 from second_brain.auth.tokens import READ, WRITE, TokenError, TokenService
@@ -153,6 +156,25 @@ async def _token(args: argparse.Namespace) -> int:
         await engine.dispose()
 
 
+async def _oauth(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    engine = create_engine(settings.database_url)
+    oauth = OAuthService(create_session_factory(engine), settings)
+    try:
+        if args.verb == "list":
+            for g in await oauth.list_grants():
+                state = "revoked" if g.revoked_at else f"last used {g.last_used_at or 'never'}"
+                print(f"{g.id}\t{g.client_name}\t{','.join(g.scopes)}\t{state}")
+            return 0
+        if not await oauth.revoke_grant(args.id):
+            print(f"No live grant {args.id}", file=sys.stderr)
+            return 1
+        print(f"Revoked {args.id}")
+        return 0
+    finally:
+        await engine.dispose()
+
+
 async def _logout_everywhere() -> int:
     settings = get_settings()
     engine = create_engine(settings.database_url)
@@ -187,6 +209,13 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--expires-in", type=_expiry, help="such as 90d or 12h; default never")
     token.add_parser("list", help="list tokens")
     token.add_parser("revoke", help="revoke a token by name").add_argument("name")
+    grants = commands.add_parser("oauth", help="manage apps connected by OAuth").add_subparsers(
+        dest="verb", required=True
+    )
+    grants.add_parser("list", help="list grants; ids are what revoke takes")
+    grants.add_parser("revoke", help="revoke a grant: its tokens stop working").add_argument(
+        "id", type=uuid.UUID
+    )
     commands.add_parser("fetch-reranker", help="download the pinned reranker model")
     args = parser.parse_args(argv)
 
@@ -199,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
             return _set_password()
         if args.command == "token":
             return asyncio.run(_token(args))
+        if args.command == "oauth":
+            return asyncio.run(_oauth(args))
         if args.command == "logout-everywhere":
             return asyncio.run(_logout_everywhere())
         if args.command == "run-jobs":

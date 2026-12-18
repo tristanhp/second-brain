@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton) to 6 (AI titles and background jobs) are merged. Step 7, authentication, is in progress on `step-7-auth`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs) and 7 (authentication) are merged. Step 8, the MCP server with token auth and OAuth, is in progress on `step-8-mcp`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -29,6 +29,8 @@ uv run sb fetch-reranker                     # once: the reranker model, needed 
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder and title it (needs MISTRAL_API_KEY, or EMBEDDER=fake CHAT=fake)
+uv run sb token create <name> [--write]      # API token for scripts and Claude Code, shown once
+uv run sb oauth list                         # apps connected by OAuth; `sb oauth revoke <id>` ends one
 uv run sb run-jobs                           # run queued titling jobs; --retry-failed for given-up ones
 docker compose up --build                    # everything in containers, serves :8000/health
 uv run pytest -m live                        # answering and titling against real Mistral (needs a key, costs a little)
