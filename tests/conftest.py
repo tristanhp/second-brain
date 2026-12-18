@@ -15,13 +15,36 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from argon2 import PasswordHasher
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from second_brain.auth.sessions import COOKIE_NAME
 from second_brain.config import Settings
 from second_brain.main import create_app
 from second_brain.providers.fake import FakeChat, FakeEmbedder
+
+PASSWORD = "correct horse battery staple"  # noqa: S105
+# Cheap argon2 parameters: verification reads them from the hash, so login still works.
+PASSWORD_HASH = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
+SESSION_SECRET = "x" * 48
+ORIGIN = "http://test"
+
+# Settings for tests that build their own app, so they can sign in.
+AUTH: dict[str, object] = {
+    "owner_password_hash": PASSWORD_HASH,
+    "session_secret": SESSION_SECRET,
+    "cookie_secure": False,
+}
+
+
+async def sign_in(app: FastAPI, client: httpx.AsyncClient) -> httpx.AsyncClient:
+    """Gives `client` the owner's session cookie, as a login would."""
+    client.cookies.set(COOKIE_NAME, await app.state.sessions.issue())
+    client.headers["Origin"] = str(client.base_url).rstrip("/")
+    return client
+
 
 DEFAULT_URL = "postgresql+psycopg://second_brain:second_brain@localhost:5432/second_brain"
 
@@ -73,7 +96,7 @@ async def app(database_url: str, embedder: FakeEmbedder, chat: FakeChat) -> Asyn
     """The app on a clean database, with the deterministic fakes and "today" fixed at the
     demo vault's date."""
     application = create_app(
-        Settings(database_url=database_url),
+        Settings(database_url=database_url, **AUTH),  # type: ignore[arg-type]
         embedder=embedder,
         chat=chat,
         today=lambda: date(2026, 11, 20),
@@ -83,12 +106,21 @@ async def app(database_url: str, embedder: FakeEmbedder, chat: FakeChat) -> Asyn
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
             await conn.execute(text("TRUNCATE notes CASCADE"))
+            await conn.execute(text("TRUNCATE api_tokens, login_attempts"))
+            await conn.execute(text("UPDATE auth_state SET session_epoch = 1"))
         yield application
 
 
 @pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+async def anonymous(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    """A browser or script that has not authenticated."""
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN}
     ) as c:
         yield c
+
+
+@pytest.fixture
+async def client(app: FastAPI, anonymous: httpx.AsyncClient) -> httpx.AsyncClient:
+    """The owner, logged in with a session cookie."""
+    return await sign_in(app, anonymous)

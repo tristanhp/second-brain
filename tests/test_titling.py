@@ -21,6 +21,7 @@ from second_brain.providers.fake import FakeChat, FakeEmbedder
 from second_brain.schemas.title import TitleDraft
 from second_brain.services.jobs import MAX_ATTEMPTS, Outcome
 from second_brain.services.titling import MAX_INPUT_CHARS, clean_title, title_prompts
+from tests.conftest import AUTH, sign_in
 
 BOILER = "the boiler makes a knocking noise when the heating starts in the morning"
 
@@ -472,7 +473,7 @@ async def test_the_app_runs_the_loop_except_in_demo_mode(
     app: FastAPI, database_url: str, mode: AppMode, titles: bool
 ) -> None:
     served = create_app(
-        Settings(database_url=database_url, app_mode=mode),
+        Settings(database_url=database_url, app_mode=mode, **AUTH),  # type: ignore[arg-type]
         embedder=FakeEmbedder(),
         chat=FakeChat(),
     )
@@ -480,7 +481,7 @@ async def test_the_app_runs_the_loop_except_in_demo_mode(
         served.router.lifespan_context(served),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=served), base_url="http://t") as c,
     ):
-        await capture(c, BOILER)
+        await capture(await sign_in(served, c), BOILER)
         if titles:
             await until(lambda: queue_is_empty(app))
         else:

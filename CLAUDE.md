@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval) and 5 (sourced answers) are merged. Step 6, AI titles and background jobs, is in progress on `step-6-ai-titles`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton) to 6 (AI titles and background jobs) are merged. Step 7, authentication, is in progress on `step-7-auth`; its open decisions are settled in the MVP plan.
 
 ## Stack
 

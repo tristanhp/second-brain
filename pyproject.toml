@@ -6,8 +6,10 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.165.0",
     "httpx>=0.28.1",
+    "itsdangerous>=2.2.0",
     "langgraph>=1.2.25",
     "mistralai>=3.8.0",
     "numpy>=2.5.5",

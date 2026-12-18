@@ -6,11 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BeforeValidator
 
 from second_brain.api.query import Plan
-from second_brain.auth.deps import require_owner
+from second_brain.auth.deps import read_access
 from second_brain.schemas.search import HitOut, SearchOut
 from second_brain.services.retrieval import DEFAULT_K, Mode, SearchService
 
-router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(require_owner)])
+router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(read_access)])
 
 
 def get_service(request: Request) -> SearchService:

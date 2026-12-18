@@ -17,7 +17,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 
 from second_brain.api.query import Plan
-from second_brain.auth.deps import Owner, require_owner
+from second_brain.auth.deps import Writer, read_access
 from second_brain.providers.base import ProviderError
 from second_brain.schemas.notes import (
     ConflictOut,
@@ -37,7 +37,10 @@ from second_brain.services.notes import (
     VersionConflictError,
 )
 
-router = APIRouter(prefix="/notes", tags=["notes"], dependencies=[Depends(require_owner)])
+# Each route names its scope: a write needs `notes:write` and nothing else, so a token
+# that may only capture can capture without being able to read anything back.
+router = APIRouter(prefix="/notes", tags=["notes"])
+READS = [Depends(read_access)]
 
 
 def get_service(request: Request) -> NoteService:
@@ -69,7 +72,7 @@ def _draft(body: NoteCreate) -> NoteDraft:
 
 @router.post("", response_model=NoteOut, status_code=201)
 async def create_note(
-    body: NoteCreate, service: Service, owner: Owner, response: Response
+    body: NoteCreate, service: Service, owner: Writer, response: Response
 ) -> object:
     note, created = await service.capture(_draft(body), author=owner.author)
     if not created:
@@ -80,7 +83,7 @@ async def create_note(
 @router.post("/upload", response_model=NoteOut, status_code=201)
 async def upload_note(
     service: Service,
-    owner: Owner,
+    owner: Writer,
     response: Response,
     file: Annotated[UploadFile, File(description="A .md file")],
     tags: Annotated[str | None, Form(description="Comma-separated, optional")] = None,
@@ -101,7 +104,7 @@ async def upload_note(
     return note
 
 
-@router.get("", response_model=NotePage)
+@router.get("", response_model=NotePage, dependencies=READS)
 async def list_notes(
     service: Service,
     plan: Plan,
@@ -112,14 +115,14 @@ async def list_notes(
     return {"notes": notes, "total": total, "limit": limit, "offset": offset}
 
 
-@router.get("/{note_id}", response_model=NoteOut)
+@router.get("/{note_id}", response_model=NoteOut, dependencies=READS)
 async def get_note(note_id: uuid.UUID, service: Service) -> object:
     return await service.get(note_id)
 
 
 @router.put("/{note_id}", response_model=NoteOut, responses={409: {"model": ConflictOut}})
 async def update_note(
-    note_id: uuid.UUID, body: NoteUpdate, service: Service, owner: Owner
+    note_id: uuid.UUID, body: NoteUpdate, service: Service, owner: Writer
 ) -> object:
     return await service.update(
         note_id, _draft(body), base_version=body.base_version, author=owner.author
@@ -127,17 +130,17 @@ async def update_note(
 
 
 @router.delete("/{note_id}", status_code=204)
-async def delete_note(note_id: uuid.UUID, service: Service) -> None:
+async def delete_note(note_id: uuid.UUID, service: Service, _: Writer) -> None:
     await service.delete(note_id)
 
 
-@router.get("/{note_id}/versions", response_model=list[VersionOut])
+@router.get("/{note_id}/versions", response_model=list[VersionOut], dependencies=READS)
 async def list_versions(note_id: uuid.UUID, service: Service) -> object:
     return await service.versions(note_id)
 
 
 @router.post("/{note_id}/restore", response_model=NoteOut)
 async def restore_version(
-    note_id: uuid.UUID, body: RestoreRequest, service: Service, owner: Owner
+    note_id: uuid.UUID, body: RestoreRequest, service: Service, owner: Writer
 ) -> object:
     return await service.restore(note_id, body.version, author=owner.author)

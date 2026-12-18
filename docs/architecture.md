@@ -85,7 +85,7 @@ src/second_brain/
   mcp/             MCP tool definitions
   web/             the static page
   evals/           golden set runner and metrics
-  cli.py           import, run-jobs, re-embed, create-token, set-password
+  cli.py           import, run-jobs, re-embed, token, set-password, logout-everywhere
 migrations/        Alembic
 demo_vault/        invented notes (see demo-vault.md)
 evals/             golden questions and, later, the cached embeddings; the runner lives in src/second_brain/evals
@@ -104,7 +104,10 @@ note_versions    id, note_id, version, title, content, tags[], content_hash,
                  author, created_at
 chunks           id, note_id, ordinal, title, heading_path, text,
                  tsv (generated tsvector), embedding vector(1024), embedding_model
-api_tokens       id, name, token_hash, scopes[], created_at, last_used_at, revoked_at
+api_tokens       id, name, prefix, token_hash, scopes[], created_at, expires_at,
+                 last_used_at, revoked_at
+auth_state       id (always 1), session_epoch
+login_attempts   id, ip, attempted_at
 oauth_clients    id, name, redirect_uris[], created_at
 oauth_grants     id, client_id, code_hash / access_hash / refresh_hash, scopes[],
                  expires_at, revoked_at
@@ -309,9 +312,17 @@ Three ways in, one owner behind all of them.
 | Scripts, Claude Code | `Authorization: Bearer` API token. Stored hashed, named, scoped, revocable, with last-used time. |
 | Claude connectors and other remote agents | OAuth 2.1 authorization code with PKCE. |
 
-Every route requires authentication except health, login and the OAuth metadata endpoints. Login is rate-limited.
+Every route requires authentication except health, login and the OAuth metadata endpoints. `tests/test_auth.py` calls every operation in the API schema without credentials, so a route added without a guard fails there.
 
-Scopes are `notes:read` and `notes:write`, shared by API tokens and OAuth grants.
+Scopes are `notes:read` and `notes:write`, shared by API tokens and OAuth grants. Each route names the one it needs, and neither implies the other: capture, edit, delete and restore need write; everything else, including `POST /ask`, needs read. A web session has both.
+
+**Sessions.** The cookie is signed with `SESSION_SECRET`, lasts 30 days and is reissued once it is a day old. It carries a session epoch that is also stored in `auth_state`. Logging out clears the cookie; "log out everywhere" (`POST /auth/logout-everywhere`, `sb logout-everywhere`) bumps the epoch, which invalidates every cookie issued before. The cost is one small read per cookie request, and nothing about sessions lives in the process.
+
+**Login.** `sb set-password` prints the argon2 hash for `OWNER_PASSWORD_HASH`. With no hash or no secret set, login answers 503 rather than letting anyone in. Failed attempts go into `login_attempts` and count over a sliding 15 minutes: 5 per IP and 20 overall, then 429 with `Retry-After`. Behind a proxy, the IP is the proxy's unless uvicorn's `--forwarded-allow-ips` names it, which step 11 must set for the chosen hosting.
+
+**CSRF.** A cookie-authenticated `POST`, `PUT` or `DELETE` is rejected unless its `Origin` header names the app's own host. Bearer requests skip the check, since a browser never attaches those by itself.
+
+**API tokens.** `sb_` plus 32 random bytes, shown once, stored as a SHA-256 hash (the token is random, so a slow hash adds nothing) with its first characters kept for display. The default scope is read; write must be asked for. A token has no expiry unless one is set. `last_used_at` is written at most once a minute. Tokens are made and revoked with `sb token create|list|revoke`, or over HTTP with a login session only: a leaked token cannot create others or extend itself. A write made with a token is recorded in the version history as `token:<name>`, and one made from the web page as `owner`.
 
 ### OAuth for MCP
 
