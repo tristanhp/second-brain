@@ -202,6 +202,17 @@ Tools: `search`, `ask`, `list_notes`, `capture`, `get_note`, calling the service
 - **8a. Token auth.** Mounted at `/mcp` over streamable HTTP, accepting an API token as bearer.
 - **8b. OAuth.** Discovery endpoints, dynamic client registration, an authorize page with consent behind the owner login, PKCE token exchange with rotating refresh tokens, and revocation from the web page.
 
+Settled for this step:
+
+- **One pull request.** 8a and 8b land together on `step-8-mcp`, built in that order so the token path works before OAuth starts.
+- **Result shape.** Each tool declares a Pydantic output schema and returns structured content, with metadata fields kept apart from a `content` field holding note text. The same result also comes as a text block in which note bodies are fenced as untrusted, for clients that read only text.
+- **Author.** The credential decides, as on REST: a token write records `token:<name>`, an OAuth write records `oauth:<client name>`. The client name the MCP handshake declares is not used: it is self-reported, and stateless mode does not keep it.
+- **Scopes per tool.** All five tools are always listed. `capture` called without `notes:write` returns a tool error saying the credential needs that scope, so the user learns what to change.
+- **Login for OAuth.** 8b ships two small server-rendered forms, owner login and consent naming the client and scopes. Step 9 restyles them into the web page.
+- **Client registration.** Open, since Claude connectors register themselves: a client can do nothing until the owner logs in and consents. Registration is rate-limited, and clients never consented to are deleted after a day.
+- **Lifetimes.** Access tokens last an hour. Refresh tokens rotate on every use and expire after 90 days unused. Presenting a refresh token that was already spent revokes the whole grant, on the assumption that it was stolen.
+- **Revocation.** RFC 7009 `/oauth/revoke` for clients, session-only endpoints to list and revoke grants, and `sb oauth list|revoke`. Step 9's settings page adds the buttons.
+
 Done when (8a): Claude Code connects with a token and answers a question from the demo vault with sources.
 Done when (8b): a Claude connector completes the OAuth flow and can capture a note, and revoking the grant cuts it off.
 
