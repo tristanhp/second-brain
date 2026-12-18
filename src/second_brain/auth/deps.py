@@ -2,8 +2,8 @@
 
 `authenticate` accepts a bearer API token or a session cookie. Routers depend on
 `require_scope(...)`, which adds the scope check; `tests/test_auth.py` calls every route
-anonymously, so a router added without a guard fails there. Step 8b adds OAuth access
-tokens as a third kind of bearer here.
+anonymously, so a router added without a guard fails there. OAuth access tokens are a third
+kind of bearer, accepted on `/mcp` only: a connector gets the MCP tools and nothing wider.
 """
 
 from collections.abc import Callable, Coroutine
@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, Response
 
+from second_brain.auth.oauth import ACCESS_PREFIX, OAuthService
 from second_brain.auth.sessions import COOKIE_NAME, RENEW_AFTER_SECONDS, SessionService
 from second_brain.auth.tokens import READ, SCOPES, WRITE, TokenService
 
@@ -25,7 +26,7 @@ class Principal:
 
     author: str
     scopes: frozenset[str]
-    via: Literal["session", "token"]
+    via: Literal["session", "token", "oauth"]
 
 
 def _unauthorized(detail: str = "Authentication required") -> HTTPException:
@@ -47,13 +48,24 @@ def check_origin(request: Request, *, required: bool) -> None:
         raise HTTPException(403, "Cross-origin request refused")
 
 
-async def bearer_principal(tokens: TokenService, header: str) -> Principal:
+async def bearer_principal(
+    tokens: TokenService, oauth: OAuthService, header: str, *, mcp: bool
+) -> Principal:
     """Who an `Authorization` header names. Shared by the REST routes and `/mcp`, so one
-    function decides what a bearer credential is worth."""
+    function decides what a bearer credential is worth. `mcp` says whether the request is for
+    `/mcp`, the only place an OAuth access token is accepted."""
     scheme, _, value = header.partition(" ")
-    if scheme.lower() != "bearer" or not value.strip():
+    value = value.strip()
+    if scheme.lower() != "bearer" or not value:
         raise _unauthorized("Use an Authorization: Bearer token")
-    token = await tokens.authenticate(value.strip())
+    if value.startswith(ACCESS_PREFIX):
+        if not mcp:
+            raise _unauthorized("OAuth access tokens work on /mcp only")
+        caller = await oauth.authenticate(value)
+        if caller is None:
+            raise _unauthorized("Invalid, expired or revoked token")
+        return Principal(f"oauth:{caller.client_name}", caller.scopes, "oauth")
+    token = await tokens.authenticate(value)
     if token is None:
         raise _unauthorized("Invalid, expired or revoked token")
     return Principal(f"token:{token.name}", frozenset(token.scopes), "token")
@@ -62,7 +74,9 @@ async def bearer_principal(tokens: TokenService, header: str) -> Principal:
 async def authenticate(request: Request, response: Response) -> Principal:
     header = request.headers.get("authorization")
     if header is not None:
-        return await bearer_principal(request.app.state.tokens, header)
+        return await bearer_principal(
+            request.app.state.tokens, request.app.state.oauth, header, mcp=False
+        )
 
     cookie = request.cookies.get(COOKIE_NAME)
     if cookie is None:

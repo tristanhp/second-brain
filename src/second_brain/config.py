@@ -77,6 +77,12 @@ class Settings(BaseSettings):
         min_length=32,
         description="Signs session cookies. Without it nobody can log in.",
     )
+    public_url: str = Field(
+        default="http://localhost:8000",
+        description="The address clients reach this app at, without a trailing slash. OAuth "
+        "metadata and the consent page's links are built from it, so set it to the public "
+        "https address when deployed.",
+    )
     session_days: int = Field(default=30, ge=1, description="How long a session cookie lasts.")
     cookie_secure: bool = Field(
         default=True,

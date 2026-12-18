@@ -60,7 +60,10 @@ async def test_mcp_needs_a_bearer_token(app: FastAPI, anonymous: httpx.AsyncClie
     for bearer in (None, "sb_nope"):
         response = await rpc(anonymous, "tools/list", {}, bearer)
         assert response.status_code == 401
-        assert response.headers["www-authenticate"] == "Bearer"
+        # The challenge points an OAuth client at the metadata it needs to start the flow.
+        assert response.headers["www-authenticate"].startswith(
+            'Bearer resource_metadata="http://localhost:8000/.well-known/oauth-protected-resource'
+        )
 
 
 async def test_mcp_ignores_a_session_cookie(

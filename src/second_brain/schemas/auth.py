@@ -42,3 +42,16 @@ class TokenCreated(TokenOut):
     token: str = Field(
         description="The token itself. It is shown once and cannot be fetched again."
     )
+
+
+class GrantOut(BaseModel):
+    """What the owner approved for an app, such as a Claude connector."""
+
+    id: uuid.UUID
+    client_name: str = Field(description="What the app calls itself; not verified")
+    scopes: list[str]
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+    model_config = {"from_attributes": True}

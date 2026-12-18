@@ -29,6 +29,8 @@ uv run sb fetch-reranker                     # once: the reranker model, needed 
 uv run alembic upgrade head                  # migrate the local database
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder and title it (needs MISTRAL_API_KEY, or EMBEDDER=fake CHAT=fake)
+uv run sb token create <name> [--write]      # API token for scripts and Claude Code, shown once
+uv run sb oauth list                         # apps connected by OAuth; `sb oauth revoke <id>` ends one
 uv run sb run-jobs                           # run queued titling jobs; --retry-failed for given-up ones
 docker compose up --build                    # everything in containers, serves :8000/health
 uv run pytest -m live                        # answering and titling against real Mistral (needs a key, costs a little)

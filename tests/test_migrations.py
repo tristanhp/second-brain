@@ -39,6 +39,10 @@ def test_migrations_round_trip(database_url: str) -> None:
         "api_tokens",
         "auth_state",
         "login_attempts",
+        "oauth_clients",
+        "oauth_grants",
+        "oauth_codes",
+        "oauth_tokens",
     } <= _tables(database_url)
 
 

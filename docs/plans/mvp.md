@@ -211,6 +211,8 @@ Settled for this step:
 - **Login for OAuth.** 8b ships two small server-rendered forms, owner login and consent naming the client and scopes. Step 9 restyles them into the web page.
 - **Client registration.** Open, since Claude connectors register themselves: a client can do nothing until the owner logs in and consents. Registration is rate-limited, and clients never consented to are deleted after a day.
 - **Lifetimes.** Access tokens last an hour. Refresh tokens rotate on every use and expire after 90 days unused. Presenting a refresh token that was already spent revokes the whole grant, on the assumption that it was stolen.
+- **Where OAuth tokens work.** On `/mcp` only. The REST routes refuse an OAuth access token, so approving a connector never grants more than the five tools. The owner can leave a scope unticked on the consent page. A grant fixes its scopes, so a refresh asking for fewer still gets the grant's.
+- **Paths and address.** The SDK serves `/authorize`, `/token`, `/register` and `/revoke` at the root, not under `/oauth`; only the consent page and the grants endpoints live there. Metadata URLs come from a new `PUBLIC_URL` setting.
 - **Revocation.** RFC 7009 `/oauth/revoke` for clients, session-only endpoints to list and revoke grants, and `sb oauth list|revoke`. Step 9's settings page adds the buttons.
 
 Done when (8a): Claude Code connects with a token and answers a question from the demo vault with sources.
@@ -255,4 +257,4 @@ Done when: the instance is reachable over HTTPS, the hosting choice is recorded 
 
 Steps 1–4 and 7–9 need no provider and can be completed against fakes (the reranker is local and real from the start). Steps 5 and 6 need a chat model and step 10 needs real embeddings and titles for meaningful numbers, so all three are built against fakes first and finalised once the Mistral key exists. Step 11 comes last and is the first point where real notes are involved.
 
-Step 8b is the piece most likely to overrun. 8a makes the MCP server usable without it, so 8b can slip behind steps 9–11 if needed.
+Step 8b was the piece most likely to overrun; 8a made the MCP server usable without it.

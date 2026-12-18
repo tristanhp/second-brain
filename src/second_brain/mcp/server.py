@@ -231,6 +231,9 @@ class BearerGate:
     def __init__(self, inner: ASGIApp, app: FastAPI) -> None:
         self._inner = inner
         self._app = app
+        # Tells an OAuth client where to find the authorization server (RFC 9728).
+        metadata = f"{app.state.settings.public_url}/.well-known/oauth-protected-resource/mcp"
+        self._challenge = f'Bearer resource_metadata="{metadata}"'
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -240,11 +243,16 @@ class BearerGate:
         try:
             if header is None:
                 raise HTTPException(401, "Authentication required")
-            principal = await bearer_principal(self._app.state.tokens, header.decode("latin-1"))
+            principal = await bearer_principal(
+                self._app.state.tokens,
+                self._app.state.oauth,
+                header.decode("latin-1"),
+                mcp=True,
+            )
         except HTTPException as exc:
             response = JSONResponse(
                 {"detail": exc.detail}, status_code=exc.status_code,
-                headers={"WWW-Authenticate": "Bearer"},
+                headers={"WWW-Authenticate": self._challenge},
             )  # fmt: skip
             await response(scope, receive, send)
             return
