@@ -27,11 +27,19 @@ def test_migrations_round_trip(database_url: str) -> None:
 
     command.downgrade(config, "base")
     assert "vector" not in _extensions(database_url)
-    assert not {"notes", "note_versions", "chunks", "jobs"} & _tables(database_url)
+    assert not {"notes", "note_versions", "chunks", "jobs", "api_tokens"} & _tables(database_url)
 
     command.upgrade(config, "head")
     assert "vector" in _extensions(database_url)
-    assert {"notes", "note_versions", "chunks", "jobs"} <= _tables(database_url)
+    assert {
+        "notes",
+        "note_versions",
+        "chunks",
+        "jobs",
+        "api_tokens",
+        "auth_state",
+        "login_attempts",
+    } <= _tables(database_url)
 
 
 def test_the_jobs_migration_queues_a_title_for_every_live_note(database_url: str) -> None:

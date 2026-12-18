@@ -13,6 +13,11 @@ from fastapi import FastAPI
 
 from second_brain import __version__
 from second_brain.api import ask, health, notes, search
+from second_brain.api import auth as auth_api
+from second_brain.api import tokens as tokens_api
+from second_brain.auth.limiter import LoginLimiter
+from second_brain.auth.sessions import SessionService
+from second_brain.auth.tokens import TokenService
 from second_brain.config import AppMode, Settings, get_settings
 from second_brain.db.engine import create_engine, create_session_factory
 from second_brain.providers.base import ChatModel, Embedder, ProviderError
@@ -50,6 +55,9 @@ def create_app(
         provider = embedder or build_embedder(settings)
         chat_model = chat or build_chat(settings)
         queue = JobQueue(app.state.session_factory)
+        app.state.sessions = SessionService(app.state.session_factory, settings)
+        app.state.tokens = TokenService(app.state.session_factory)
+        app.state.limiter = LoginLimiter(app.state.session_factory, settings)
 
         # Notes signal the worker and titling writes through notes, so the handler is
         # looked up when a job runs rather than when the worker is built.
@@ -98,6 +106,8 @@ def create_app(
     app = FastAPI(title="Second Brain", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.include_router(health.router)
+    app.include_router(auth_api.router)
+    app.include_router(tokens_api.router)
     app.include_router(notes.router)
     app.include_router(search.router)
     app.include_router(ask.router)

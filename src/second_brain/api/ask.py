@@ -8,14 +8,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from second_brain.auth.deps import require_owner
+from second_brain.auth.deps import read_access
 from second_brain.providers.base import ProviderError
 from second_brain.schemas.answer import AskRequest, AskResult, Progress
 from second_brain.services.answering import AnswerService
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/ask", tags=["ask"], dependencies=[Depends(require_owner)])
+router = APIRouter(prefix="/ask", tags=["ask"], dependencies=[Depends(read_access)])
 
 
 def get_service(request: Request) -> AnswerService:

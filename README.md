@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers and AI titles are in place; authentication is next.
+> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers and AI titles are in place; authentication is in progress.
 
 ## Development
 
@@ -47,6 +47,21 @@ Every note also gets an AI title, written in the background. The import does thi
 ```bash
 uv run sb run-jobs --retry-failed
 ```
+
+Every route needs a login. Set a password and a signing secret in `.env` (`.env.example` shows how; `COOKIE_SECURE=false` for plain-http development):
+
+```bash
+uv run sb set-password
+```
+
+Scripts use an API token, read-only unless you add `--write`, shown once:
+
+```bash
+uv run sb token create my-script --write --expires-in 90d
+curl localhost:8000/notes -H 'Authorization: Bearer sb_...'
+```
+
+`sb token list` and `sb token revoke my-script` manage them, and `sb logout-everywhere` ends every web session.
 
 Search it, with the modes `fts`, `vector`, `hybrid` and `hybrid%2Brerank` (the default), and optional `from`, `to` and `tags`:
 

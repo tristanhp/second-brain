@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -67,10 +67,41 @@ class Settings(BaseSettings):
     reranker_tokenizer_sha256: str = (
         "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
     )
+    owner_password_hash: SecretStr | None = Field(
+        default=None,
+        description="Argon2 hash of the owner's password, from `sb set-password`. "
+        "Without it nobody can log in.",
+    )
+    session_secret: SecretStr | None = Field(
+        default=None,
+        min_length=32,
+        description="Signs session cookies. Without it nobody can log in.",
+    )
+    session_days: int = Field(default=30, ge=1, description="How long a session cookie lasts.")
+    cookie_secure: bool = Field(
+        default=True,
+        description="Send the session cookie over HTTPS only. Turn off for plain-http "
+        "development on a host the browser does not treat as secure.",
+    )
+    login_attempts_per_ip: int = Field(
+        default=5, ge=1, description="Failed logins from one IP before 429."
+    )
+    login_attempts_total: int = Field(
+        default=20, ge=1, description="Failed logins from anywhere before 429."
+    )
+    login_window_minutes: int = Field(
+        default=15, ge=1, description="The sliding window both login limits count over."
+    )
     duplicate_window_minutes: int = Field(
         default=5,
         description="A capture identical to a live note this recent returns that note.",
     )
+
+    @field_validator("owner_password_hash", "session_secret", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        """`.env.example` and compose pass an empty string for a secret that is not set."""
+        return None if value == "" else value
 
 
 @lru_cache

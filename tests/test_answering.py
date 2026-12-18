@@ -33,6 +33,7 @@ from second_brain.services.answering import (
 )
 from second_brain.services.importer import import_folder
 from second_brain.services.query_plan import QueryPlan
+from tests.conftest import AUTH, sign_in
 
 ROOT = Path(__file__).resolve().parent.parent
 F28 = "What does error F28 mean on the Calora ZX-24?"
@@ -247,7 +248,7 @@ async def test_below_the_floor_the_model_is_never_called(
     database_url: str, vault: FastAPI, chat: FakeChat
 ) -> None:
     strict = create_app(
-        Settings(database_url=database_url, relevance_floor=1.1),
+        Settings(database_url=database_url, relevance_floor=1.1, **AUTH),  # type: ignore[arg-type]
         embedder=FakeEmbedder(),
         chat=chat,
         run_worker=False,
@@ -258,7 +259,7 @@ async def test_below_the_floor_the_model_is_never_called(
             transport=httpx.ASGITransport(app=strict), base_url="http://test"
         ) as strict_client,
     ):
-        result = await ask(strict_client, F28)
+        result = await ask(await sign_in(strict, strict_client), F28)
 
     assert (result["outcome"], result["reason"]) == ("not_found", "no_match")
     assert chat.calls == []
@@ -451,7 +452,7 @@ async def test_an_unexpected_failure_during_a_stream_is_an_error_event_without_d
 
 async def test_without_a_key_ask_is_a_503_not_a_crash(database_url: str, vault: FastAPI) -> None:
     keyless = create_app(
-        Settings(database_url=database_url, mistral_api_key=None),
+        Settings(database_url=database_url, mistral_api_key=None, **AUTH),  # type: ignore[arg-type]
         embedder=FakeEmbedder(),
         run_worker=False,
     )
@@ -461,6 +462,7 @@ async def test_without_a_key_ask_is_a_503_not_a_crash(database_url: str, vault: 
             transport=httpx.ASGITransport(app=keyless), base_url="http://test"
         ) as keyless_client,
     ):
+        await sign_in(keyless, keyless_client)
         response = await keyless_client.post("/ask", json={"question": F28})
 
     assert response.status_code == 503

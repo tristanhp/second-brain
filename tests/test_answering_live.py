@@ -21,6 +21,7 @@ from second_brain.config import Settings
 from second_brain.main import create_app
 from second_brain.services.answering import quote_is_verified
 from second_brain.services.importer import import_folder
+from tests.conftest import AUTH, sign_in
 
 pytestmark = pytest.mark.live
 
@@ -36,7 +37,7 @@ def _ids(kind: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 async def live(database_url: str) -> AsyncIterator[FastAPI]:
-    settings = Settings(database_url=database_url)
+    settings = Settings(database_url=database_url, **AUTH)  # type: ignore[arg-type]
     if settings.mistral_api_key is None or not settings.mistral_api_key.get_secret_value():
         pytest.skip("MISTRAL_API_KEY is not set")
     # No titling loop: these questions are measured on the notes as captured, and titling
@@ -55,7 +56,7 @@ async def client(live: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=live), base_url="http://test", timeout=120
     ) as c:
-        yield c
+        yield await sign_in(live, c)
 
 
 async def ask(client: httpx.AsyncClient, question: str, **fields: Any) -> dict[str, Any]:

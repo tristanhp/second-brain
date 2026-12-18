@@ -181,6 +181,18 @@ Done when: a note captured with no title is searchable at once and shows an AI t
 - API tokens: created and revoked from the CLI and the web page, stored hashed, scoped `notes:read` / `notes:write`.
 - A single dependency guards every router; health and login are the only public routes.
 
+Settled for this step:
+
+- **Sessions.** A signed, stateless cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) that lasts 30 days and is renewed on use. It carries a session epoch that is also stored in Postgres. Logging out clears the cookie, and "log out everywhere" bumps the epoch, which kills every cookie. The cost is one small read per cookie request, and nothing about sessions lives in the process.
+- **Secrets.** `OWNER_PASSWORD_HASH` (argon2) and `SESSION_SECRET` come from the environment. `sb set-password` prompts for a password and prints the hash to paste there. With no hash set, login is refused rather than open.
+- **Rate limit.** Failed logins go into a Postgres table, counted per IP and in total over a sliding 15-minute window: 5 per IP and 20 overall, then 429. A table rather than memory, so the count survives restarts and is shared by containers.
+- **CSRF.** A cookie-authenticated `POST`, `PUT` or `DELETE` is rejected unless its `Origin` header matches the app's own. Bearer requests skip the check, since a browser never sends them on its own.
+- **API tokens.** `sb_` plus 32 random bytes, shown once. Stored as a SHA-256 hash (the token is random, so a slow hash adds nothing), with a short prefix kept for display. The default scope is `notes:read`, and `notes:write` must be asked for. A token has no expiry unless one is given (`--expires-in 90d`). `last_used_at` is written at most once a minute per token.
+- **Managing tokens.** `sb token create|list|revoke` works directly on the database. The `/tokens` endpoints that step 9's settings page uses need the owner's session: a leaked token cannot create others or extend itself.
+- **Scopes per route.** `notes:write` for capture, edit, delete and restore, and `notes:read` for everything else, including `POST /ask`. A session has both scopes.
+- **Author.** Writes made with a session record `owner`, and writes made with a token record `token:<name>`, so the version history shows which script made each change.
+- **Demo mode.** Treated like personal mode: everything needs auth. Anonymous reads and blocked writes come with the public demo in v2, together with its rate limits.
+
 Done when: every endpoint from steps 3–6 rejects unauthenticated requests and accepts both a session and a token, with tests for each.
 
 ### 8. MCP server
