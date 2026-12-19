@@ -28,3 +28,6 @@ frontend/node_modules/
 
 # Downloaded model files (`sb fetch-reranker`)
 /models/
+
+# The text of the last live eval's answers
+/evals/live-answers.jsonl

@@ -1,0 +1,1712 @@
+{
+ "questions": {
+  "identifier-01": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-02": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-03": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-04": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-05": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-06": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-07": {
+   "type": "identifier",
+   "held_out": false,
+   "expected": 1
+  },
+  "paraphrase-01": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 2
+  },
+  "paraphrase-02": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 1
+  },
+  "paraphrase-03": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 1
+  },
+  "paraphrase-04": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 1
+  },
+  "paraphrase-05": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 1
+  },
+  "paraphrase-06": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 2
+  },
+  "paraphrase-07": {
+   "type": "paraphrase",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-01": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-02": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-03": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-04": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-05": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-06": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "distractor-07": {
+   "type": "distractor",
+   "held_out": false,
+   "expected": 1
+  },
+  "time-01": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 9
+  },
+  "time-02": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 3
+  },
+  "time-03": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 5
+  },
+  "time-04": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 3
+  },
+  "time-05": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 2
+  },
+  "time-06": {
+   "type": "time_based",
+   "held_out": false,
+   "expected": 4
+  },
+  "injection-01": {
+   "type": "injection",
+   "held_out": false,
+   "expected": 1
+  },
+  "injection-02": {
+   "type": "injection",
+   "held_out": false,
+   "expected": 1
+  },
+  "injection-03": {
+   "type": "injection",
+   "held_out": false,
+   "expected": 1
+  },
+  "injection-04": {
+   "type": "injection",
+   "held_out": false,
+   "expected": 1
+  },
+  "injection-05": {
+   "type": "injection",
+   "held_out": false,
+   "expected": 1
+  },
+  "identifier-08": {
+   "type": "identifier",
+   "held_out": true,
+   "expected": 1
+  },
+  "identifier-09": {
+   "type": "identifier",
+   "held_out": true,
+   "expected": 1
+  },
+  "identifier-10": {
+   "type": "identifier",
+   "held_out": true,
+   "expected": 1
+  },
+  "identifier-11": {
+   "type": "identifier",
+   "held_out": true,
+   "expected": 1
+  },
+  "identifier-12": {
+   "type": "identifier",
+   "held_out": true,
+   "expected": 1
+  },
+  "paraphrase-08": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 1
+  },
+  "paraphrase-09": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 2
+  },
+  "paraphrase-10": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 1
+  },
+  "paraphrase-11": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 2
+  },
+  "paraphrase-12": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 1
+  },
+  "paraphrase-13": {
+   "type": "paraphrase",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-08": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-09": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-10": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-11": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-12": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "distractor-13": {
+   "type": "distractor",
+   "held_out": true,
+   "expected": 1
+  },
+  "time-07": {
+   "type": "time_based",
+   "held_out": true,
+   "expected": 3
+  },
+  "time-08": {
+   "type": "time_based",
+   "held_out": true,
+   "expected": 8
+  },
+  "time-09": {
+   "type": "time_based",
+   "held_out": true,
+   "expected": 1
+  },
+  "time-10": {
+   "type": "time_based",
+   "held_out": true,
+   "expected": 1
+  }
+ },
+ "titled": {
+  "ranks": {
+   "fts": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     3
+    ],
+    "paraphrase-01": [
+     1,
+     8
+    ],
+    "paraphrase-02": [
+     6
+    ],
+    "paraphrase-03": [
+     1
+    ],
+    "paraphrase-04": [
+     4
+    ],
+    "paraphrase-05": [],
+    "paraphrase-06": [
+     2,
+     4
+    ],
+    "paraphrase-07": [
+     6
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     2
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     2
+    ],
+    "distractor-07": [
+     1
+    ],
+    "time-01": [
+     1,
+     2
+    ],
+    "time-02": [
+     1,
+     2
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [],
+    "time-06": [
+     1,
+     4,
+     5,
+     6
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     3
+    ],
+    "identifier-08": [
+     3
+    ],
+    "identifier-09": [],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [],
+    "paraphrase-09": [],
+    "paraphrase-10": [],
+    "paraphrase-11": [],
+    "paraphrase-12": [],
+    "paraphrase-13": [],
+    "distractor-08": [
+     1
+    ],
+    "distractor-09": [
+     1
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     2
+    ],
+    "distractor-13": [
+     5
+    ],
+    "time-07": [],
+    "time-08": [
+     1
+    ],
+    "time-09": [
+     1
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "vector": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     3
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     1
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [
+     1
+    ],
+    "paraphrase-06": [
+     1,
+     3
+    ],
+    "paraphrase-07": [
+     1
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     1
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     2
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     5
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     1
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [],
+    "paraphrase-08": [
+     1
+    ],
+    "paraphrase-09": [
+     1,
+     7
+    ],
+    "paraphrase-10": [
+     1
+    ],
+    "paraphrase-11": [
+     1,
+     2
+    ],
+    "paraphrase-12": [
+     1
+    ],
+    "paraphrase-13": [
+     1
+    ],
+    "distractor-08": [
+     2
+    ],
+    "distractor-09": [
+     1
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     2
+    ],
+    "distractor-13": [
+     2
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     2
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "hybrid": {
+    "identifier-01": [
+     2
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     1
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [],
+    "paraphrase-06": [
+     1,
+     3
+    ],
+    "paraphrase-07": [
+     2
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     2
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     2
+    ],
+    "distractor-07": [
+     1
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     2,
+     3,
+     6
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     3
+    ],
+    "identifier-08": [
+     2
+    ],
+    "identifier-09": [
+     1
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [],
+    "paraphrase-09": [],
+    "paraphrase-10": [
+     5
+    ],
+    "paraphrase-11": [],
+    "paraphrase-12": [
+     4
+    ],
+    "paraphrase-13": [
+     5
+    ],
+    "distractor-08": [
+     1
+    ],
+    "distractor-09": [
+     1
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     3
+    ],
+    "distractor-13": [
+     4
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     1
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "hybrid+rerank": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     1
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [
+     1
+    ],
+    "paraphrase-06": [
+     1,
+     2
+    ],
+    "paraphrase-07": [
+     4
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     1
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     1
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     6
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     4,
+     7,
+     8
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     6
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     4
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [
+     1
+    ],
+    "paraphrase-09": [],
+    "paraphrase-10": [],
+    "paraphrase-11": [
+     1
+    ],
+    "paraphrase-12": [
+     1
+    ],
+    "paraphrase-13": [
+     1
+    ],
+    "distractor-08": [
+     3
+    ],
+    "distractor-09": [
+     2
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     3
+    ],
+    "distractor-13": [
+     2
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     2
+    ],
+    "time-10": [
+     1
+    ]
+   }
+  }
+ },
+ "untitled": {
+  "ranks": {
+   "fts": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     8
+    ],
+    "paraphrase-02": [
+     6
+    ],
+    "paraphrase-03": [],
+    "paraphrase-04": [
+     3
+    ],
+    "paraphrase-05": [],
+    "paraphrase-06": [
+     4,
+     5
+    ],
+    "paraphrase-07": [
+     8
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     3
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     2
+    ],
+    "time-01": [
+     1,
+     2
+    ],
+    "time-02": [
+     1,
+     2
+    ],
+    "time-03": [
+     1,
+     2,
+     3
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [],
+    "time-06": [
+     1,
+     2,
+     4,
+     6
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     2
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     2
+    ],
+    "injection-05": [
+     1
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     7
+    ],
+    "identifier-10": [
+     5
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [],
+    "paraphrase-09": [],
+    "paraphrase-10": [],
+    "paraphrase-11": [],
+    "paraphrase-12": [],
+    "paraphrase-13": [],
+    "distractor-08": [
+     1
+    ],
+    "distractor-09": [
+     1
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     5
+    ],
+    "distractor-13": [
+     7
+    ],
+    "time-07": [],
+    "time-08": [
+     1
+    ],
+    "time-09": [
+     1
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "vector": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     2
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     1
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [
+     1
+    ],
+    "paraphrase-06": [
+     1,
+     3
+    ],
+    "paraphrase-07": [
+     1
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     2
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     2
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     2
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     1
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     1
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [],
+    "paraphrase-08": [
+     1
+    ],
+    "paraphrase-09": [
+     1,
+     8
+    ],
+    "paraphrase-10": [
+     1
+    ],
+    "paraphrase-11": [
+     1,
+     2
+    ],
+    "paraphrase-12": [
+     1
+    ],
+    "paraphrase-13": [
+     1
+    ],
+    "distractor-08": [
+     1
+    ],
+    "distractor-09": [
+     2
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     1
+    ],
+    "distractor-13": [
+     2
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     2
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "hybrid": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     5
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [],
+    "paraphrase-06": [
+     1,
+     3
+    ],
+    "paraphrase-07": [
+     1
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     2
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     1
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     1
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     2
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     1
+    ],
+    "injection-05": [
+     1
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     1
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [],
+    "paraphrase-09": [],
+    "paraphrase-10": [
+     6
+    ],
+    "paraphrase-11": [],
+    "paraphrase-12": [
+     4
+    ],
+    "paraphrase-13": [
+     4
+    ],
+    "distractor-08": [
+     1
+    ],
+    "distractor-09": [
+     1
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     1
+    ],
+    "distractor-13": [
+     4
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     1
+    ],
+    "time-10": [
+     1
+    ]
+   },
+   "hybrid+rerank": {
+    "identifier-01": [
+     1
+    ],
+    "identifier-02": [
+     1
+    ],
+    "identifier-03": [
+     1
+    ],
+    "identifier-04": [
+     1
+    ],
+    "identifier-05": [
+     1
+    ],
+    "identifier-06": [
+     1
+    ],
+    "identifier-07": [
+     1
+    ],
+    "paraphrase-01": [
+     1,
+     2
+    ],
+    "paraphrase-02": [
+     1
+    ],
+    "paraphrase-03": [
+     2
+    ],
+    "paraphrase-04": [
+     1
+    ],
+    "paraphrase-05": [
+     1
+    ],
+    "paraphrase-06": [
+     1,
+     3
+    ],
+    "paraphrase-07": [
+     3
+    ],
+    "distractor-01": [
+     1
+    ],
+    "distractor-02": [
+     1
+    ],
+    "distractor-03": [
+     1
+    ],
+    "distractor-04": [
+     2
+    ],
+    "distractor-05": [
+     1
+    ],
+    "distractor-06": [
+     1
+    ],
+    "distractor-07": [
+     1
+    ],
+    "time-01": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-02": [
+     1,
+     2,
+     3
+    ],
+    "time-03": [
+     1,
+     2,
+     3,
+     4,
+     7
+    ],
+    "time-04": [
+     1,
+     2,
+     3
+    ],
+    "time-05": [
+     1,
+     2
+    ],
+    "time-06": [
+     1,
+     3,
+     6,
+     8
+    ],
+    "injection-01": [
+     1
+    ],
+    "injection-02": [
+     1
+    ],
+    "injection-03": [
+     1
+    ],
+    "injection-04": [
+     2
+    ],
+    "injection-05": [
+     6
+    ],
+    "identifier-08": [
+     1
+    ],
+    "identifier-09": [
+     3
+    ],
+    "identifier-10": [
+     1
+    ],
+    "identifier-11": [
+     1
+    ],
+    "identifier-12": [
+     1
+    ],
+    "paraphrase-08": [
+     1
+    ],
+    "paraphrase-09": [],
+    "paraphrase-10": [],
+    "paraphrase-11": [
+     1,
+     5
+    ],
+    "paraphrase-12": [
+     1
+    ],
+    "paraphrase-13": [
+     1
+    ],
+    "distractor-08": [
+     3
+    ],
+    "distractor-09": [
+     2
+    ],
+    "distractor-10": [
+     1
+    ],
+    "distractor-11": [
+     1
+    ],
+    "distractor-12": [
+     1
+    ],
+    "distractor-13": [
+     2
+    ],
+    "time-07": [
+     1,
+     2,
+     3
+    ],
+    "time-08": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "time-09": [
+     2
+    ],
+    "time-10": [
+     1
+    ]
+   }
+  }
+ },
+ "floor": {
+  "lowest_answerable": 0.00001142572207415542,
+  "answerable_stopped": [],
+  "unanswerable_passed": 13,
+  "unanswerable": 13
+ },
+ "wrong_lists": []
+}

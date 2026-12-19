@@ -166,7 +166,8 @@ async def test_identifier_questions_clear_the_relevance_floor(
     questions = [q for q in golden if q["type"] == "identifier"]
     assert questions
     for q in questions:
-        assert (await ask(client, q["question"]))["outcome"] == "answered", q["id"]
+        # "no_match" is the floor's doing. The fake's quote may still fail validation.
+        assert (await ask(client, q["question"]))["reason"] != "no_match", q["id"]
 
 
 async def test_a_bad_quote_gets_one_retry_with_the_errors(

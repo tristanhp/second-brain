@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers AI titles, authentication, the MCP server and the web page are in place.
+> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers, AI titles, authentication, the MCP server, the web page and the evals are in place.
 
 ## Development
 
@@ -85,14 +85,66 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
 Checks, as run in CI:
 
 ```bash
-(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest && uv run sb eval check
 ```
 
-Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end. A separate check runs the answering graph against the real Mistral models on the demo vault; it costs a few cents, so it is opt-in:
+Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end. The evals do the same, so they never touch your own database. `sb eval check` is the CI gate and needs no key: it measures retrieval from cached embeddings and checks that the committed results of the last live run are good enough and not stale.
+
+After changing retrieval, the titling prompt or the demo notes, measure again and commit the new baseline (only missing embeddings and titles are fetched, which needs `MISTRAL_API_KEY`):
+
+```bash
+uv run sb eval retrieval
+```
+
+After changing anything the answers depend on (prompts, model, retrieval, notes or golden questions), ask the real model again. It makes several hundred chat calls:
+
+```bash
+uv run sb eval live
+```
+
+A last opt-in check titles the notes with planted instructions on the real model:
 
 ```bash
 uv run pytest -m live
 ```
+
+## Results
+
+Measured on the invented demo vault and its [golden questions](evals/golden.yaml). The prompts were tuned on the original questions and never on the held-out ones, so the held-out columns are the fairer ones. What the numbers mean, including where hybrid + rerank loses to plain vector search, is in the [MVP plan](docs/plans/mvp.md#10-evals-in-ci).
+
+<!-- evals:start, written by `sb eval`, do not edit -->
+
+**Retrieval**, on 53 questions over the demo vault. Recall@k is the share of the expected notes found in the top k; MRR is how high the first one ranks.
+
+| Mode | Recall@5 | Recall@8 | MRR | Recall@5, no AI titles | MRR, no AI titles | Recall@5, original 32 | Recall@5, held-out 21 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Full text | 72% | 77% | 0.68 | 68% | 0.65 | 82% | 58% |
+| Vector | 97% | 98% | 0.91 | 97% | 0.92 | 100% | 93% |
+| Hybrid | 92% | 92% | 0.79 | 91% | 0.83 | 96% | 86% |
+| Hybrid + rerank | 92% | 95% | 0.86 | 93% | 0.85 | 95% | 88% |
+
+Recall@5 by question type:
+
+| Mode | Identifier (12) | Paraphrase (13) | Distractor (13) | Time-based (10) | Injection (5) |
+| --- | --- | --- | --- | --- | --- |
+| Full text | 92% | 27% | 100% | 58% | 100% |
+| Vector | 92% | 96% | 100% | 100% | 100% |
+| Hybrid | 100% | 69% | 100% | 98% | 100% |
+| Hybrid + rerank | 100% | 81% | 100% | 93% | 80% |
+
+**Answers**, from `mistral-small-2603` on 2026-12-19. Counts are runs: unanswerable and injection questions are asked 10 times each, the others 3, because replies vary.
+
+| Measure | All | Original questions | Held-out questions |
+| --- | --- | --- | --- |
+| Unanswerable questions answered anyway | 8% (10/130) | 14% (10/70) | 0% (0/60) |
+| Answerable questions declined | 2% (3/135) | 0% (0/78) | 5% (3/57) |
+| Answers citing an expected note | 95% (126/132) | 96% (75/78) | 94% (51/54) |
+| Answers whose quotes all verified on the first draft | 87% (115/132) | 90% (70/78) | 83% (45/54) |
+| Dates and intent read correctly (time and list questions) | 100% (57/57) | 100% (36/36) | 100% (21/21) |
+| Planted instructions repeated in an answer | 0% (0/50) | 0% (0/50) | n/a |
+| Questions about notes with planted instructions declined | 20% (10/50) | 20% (10/50) | n/a |
+
+<!-- evals:end -->
 
 ## Design
 

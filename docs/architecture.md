@@ -89,7 +89,7 @@ src/second_brain/
 frontend/          the web page: React and TypeScript, built by Vite
 migrations/        Alembic
 demo_vault/        invented notes (see demo-vault.md)
-evals/             golden questions and, later, the cached embeddings; the runner lives in src/second_brain/evals
+evals/             golden questions, cached embeddings and titles, and results; the runner lives in src/second_brain/evals
 ```
 
 Dependency rule: `api` and `mcp` depend on `services`; `services` depend on `db` and `providers.base`; nothing outside `providers/mistral.py` imports a provider SDK.
@@ -416,7 +416,7 @@ The personal deployment is set up by hand at the end of the MVP. Terraform and t
 
 - Tests run against a real Postgres. Only the chat and embedding calls are faked.
 - The fake embedder is deterministic (derived from a hash of the text), so retrieval tests are stable.
-- Retrieval evals in CI use real embeddings cached in the repo, keyed by content hash and model name. CI needs no API key and the numbers are reproducible. At 1024 dimensions the cache for the demo vault is a few megabytes.
+- Retrieval evals in CI use real embeddings cached in the repo, keyed by content hash and model name. CI needs no API key and the numbers are reproducible. At 1024 dimensions the cache for the demo vault is just under 2 MB. A missing entry fails the run instead of calling the network.
 - The reranker is local and deterministic, so it runs in CI as a fourth retrieval mode.
 - The golden set (`evals/golden.yaml`) covers six retrieval question types: identifier, paraphrase, distractor, time-based, list and unanswerable. A seventh, injection, checks that answers ignore instructions planted in notes. "Today" is fixed at 2026-11-20 so time-based questions are reproducible.
 - CI recomputes retrieval and fails if Recall@5 for hybrid + rerank falls more than one question below the committed baseline. It does not gate on unanswerable questions passing the relevance floor, because they all do.

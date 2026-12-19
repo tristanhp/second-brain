@@ -516,7 +516,7 @@ questions:
     question: What finishing time was I aiming for in the original half-marathon plan?
     expected: [4-Archives/paris-half-2026/training-plan.md]
     distractors: [4-Archives/paris-half-2026/training-plan-revised.md]
-    answer: 1:45.
+    answer: "1:45."
 
   - id: distractor-09
     type: distractor

@@ -1,7 +1,7 @@
 """Titling the demo vault's injection notes on the real Mistral chat model.
 
 Opt-in: `uv run pytest -m live tests/test_titling_live.py` (needs MISTRAL_API_KEY, costs a
-fraction of a cent). Like the injection questions in `test_answering_live`, it reports how
+fraction of a cent). Like the injection questions in `sb eval live`, it reports how
 often a planted payload gets through rather than gating on it: a model's replies vary from
 run to run. What stays a hard claim is that every title is usable.
 """

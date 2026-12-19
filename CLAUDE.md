@@ -34,13 +34,16 @@ uv run sb token create <name> [--write]      # API token for scripts and Claude 
 uv run sb oauth list                         # apps connected by OAuth; `sb oauth revoke <id>` ends one
 uv run sb run-jobs                           # run queued titling jobs; --retry-failed for given-up ones
 docker compose up --build                    # everything in containers, serves :8000/health
-uv run pytest -m live                        # answering and titling against real Mistral (needs a key, costs a little)
+uv run sb eval check                         # the CI eval gates; no key needed
+uv run sb eval retrieval                     # new retrieval baseline (a key only for missing cache entries)
+uv run sb eval live                          # answers on real Mistral; rerun when `check` says stale (costs)
+uv run pytest -m live                        # titling against real Mistral (needs a key, costs a little)
 ```
 
 The full check, identical to CI. Run it before every push:
 
 ```bash
-(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest && uv run sb eval check
 ```
 
 Add a migration with `uv run alembic revision -m "<what it does>"`, then write `upgrade` and `downgrade` by hand.
@@ -60,10 +63,12 @@ frontend/        the web page; components/paper is copied from Ephemera, don't r
 migrations/      Alembic, async env reading DATABASE_URL
 tests/           real-Postgres tests; conftest creates a throwaway database per session
 demo_vault/      157 invented notes; format and traps in docs/demo-vault.md
-evals/           golden.yaml: questions with expected notes, checked by tests/test_demo_vault.py
+evals/           golden.yaml: questions with expected notes; cache/ and results/ written by `sb eval`
 ```
 
-When a demo note changes, run `uv run pytest tests/test_demo_vault.py`: the golden set is checked against the files.
+When a demo note changes, run `uv run pytest tests/test_demo_vault.py`: the golden set is checked against the files. Then rerun both evals.
+
+Never tune a prompt or a setting on golden questions marked `held_out: true`.
 
 Directories beyond what exists today follow the plan in the architecture doc.
 
