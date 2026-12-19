@@ -12,3 +12,5 @@ docs
 private
 vault-private
 models
+**/node_modules
+src/second_brain/web/static

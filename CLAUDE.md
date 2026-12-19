@@ -13,11 +13,11 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs) and 7 (authentication) are merged. Step 8, the MCP server with token auth and OAuth, is in progress on `step-8-mcp`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs), 7 (authentication) and 8 (MCP server with token auth and OAuth) are merged. Step 9, the web page, is in progress on `step-9-web`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
-Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose locally. Deployed on Scaleway at step 11, either an always-on Instance with Caddy or a scale-to-zero Serverless Container on Serverless SQL Database; the app must run unchanged on both.
+Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. The web page is React, TypeScript and Tailwind, built by Vite. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose locally. Deployed on Scaleway at step 11, either an always-on Instance with Caddy or a scale-to-zero Serverless Container on Serverless SQL Database; the app must run unchanged on both.
 
 The code is async throughout. Don't introduce sync database or HTTP calls in request paths.
 
@@ -27,6 +27,7 @@ The code is async throughout. Don't introduce sync database or HTTP calls in req
 docker compose up -d db                      # Postgres for tests and local runs
 uv run sb fetch-reranker                     # once: the reranker model, needed by app and tests
 uv run alembic upgrade head                  # migrate the local database
+(cd frontend && npm ci && npm run build)     # once, and after page changes: tests need it
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder and title it (needs MISTRAL_API_KEY, or EMBEDDER=fake CHAT=fake)
 uv run sb token create <name> [--write]      # API token for scripts and Claude Code, shown once
@@ -39,7 +40,7 @@ uv run pytest -m live                        # answering and titling against rea
 The full check, identical to CI. Run it before every push:
 
 ```bash
-uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
 
 Add a migration with `uv run alembic revision -m "<what it does>"`, then write `upgrade` and `downgrade` by hand.
@@ -55,6 +56,7 @@ src/second_brain/
   services/      all logic: notes, chunking, retrieval, rerank, answering, jobs
   providers/     ChatModel / Embedder protocols, mistral.py, fake.py
   auth/  mcp/  web/  evals/
+frontend/        the web page; components/paper is copied from Ephemera, don't restyle it in place
 migrations/      Alembic, async env reading DATABASE_URL
 tests/           real-Postgres tests; conftest creates a throwaway database per session
 demo_vault/      157 invented notes; format and traps in docs/demo-vault.md
@@ -72,7 +74,7 @@ Directories beyond what exists today follow the plan in the architecture doc.
 3. **Mocks only at the boundaries.** Tests use a real Postgres. Only chat and embedding calls are faked, with the deterministic fakes in `providers/fake.py`.
 4. **One provider module.** Nothing outside `providers/mistral.py` imports a provider SDK.
 5. **One service layer.** REST routes and MCP tools are thin adapters with no logic of their own.
-6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata).
+6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata, the web page's static files).
 7. **Migrations arrive with the step that uses them.** No tables ahead of the code that needs them.
 8. **Nothing lives only in the process.** State goes in Postgres, jobs survive the process stopping, migrations never run at app startup, and idle database connections get closed. This keeps scale-to-zero hosting open.
 

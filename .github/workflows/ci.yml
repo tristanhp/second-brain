@@ -25,6 +25,15 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run check
+        working-directory: frontend
 
   test:
     name: Tests (real Postgres)
@@ -56,6 +65,15 @@ jobs:
           path: models
           key: models-${{ hashFiles('src/second_brain/config.py') }}
       - run: uv run sb fetch-reranker
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
       - run: uv run pytest
 
   compose:

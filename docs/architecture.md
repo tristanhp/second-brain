@@ -83,9 +83,10 @@ src/second_brain/
   auth/            password check, sessions, API tokens, OAuth server
   api/             FastAPI routers and dependencies
   mcp/             MCP tool definitions
-  web/             the static page
+  web/             serves the web page, built into web/static
   evals/           golden set runner and metrics
   cli.py           import, run-jobs, re-embed, token, set-password, logout-everywhere
+frontend/          the web page: React and TypeScript, built by Vite
 migrations/        Alembic
 demo_vault/        invented notes (see demo-vault.md)
 evals/             golden questions and, later, the cached embeddings; the runner lives in src/second_brain/evals
@@ -313,7 +314,7 @@ Three ways in, one owner behind all of them.
 | Scripts, Claude Code | `Authorization: Bearer` API token. Stored hashed, named, scoped, revocable, with last-used time. |
 | Claude connectors and other remote agents | OAuth 2.1 authorization code with PKCE. |
 
-Every route requires authentication except health, login and the OAuth protocol endpoints (metadata, `/register`, `/authorize`, `/token`, `/revoke`, `/oauth/consent`), each of which authenticates its caller itself. `tests/test_auth.py` calls every operation in the API schema without credentials, so a route added without a guard fails there.
+Every route requires authentication except health, login, the web page's own files (`/` and `/static`, which hold no notes) and the OAuth protocol endpoints (metadata, `/register`, `/authorize`, `/token`, `/revoke`, `/oauth/consent`), each of which authenticates its caller itself. `tests/test_auth.py` calls every operation in the API schema without credentials, so a route added without a guard fails there.
 
 Scopes are `notes:read` and `notes:write`, shared by API tokens and OAuth grants. Each route names the one it needs, and neither implies the other: capture, edit, delete and restore need write; everything else, including `POST /ask`, needs read. A web session has both.
 
@@ -332,11 +333,27 @@ The app is both the resource server and its own authorization server. The MCP SD
 - Discovery: `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/mcp`. A 401 from `/mcp` carries `WWW-Authenticate: Bearer resource_metadata="..."` pointing at the second, which is how a client finds the rest. The URLs are built from `PUBLIC_URL`, which must be the public https address when deployed.
 - `POST /register`: dynamic client registration, open because Claude connectors register themselves. Redirect URIs must be https or loopback http. A client can do nothing until the owner consents, so unapproved clients are bounded (50 at a time) and deleted after a day, which is the registration limit; no table counts requests.
 - `GET /authorize`: the SDK validates the client, redirect URI and PKCE challenge, then sends the browser to `/oauth/consent` with the request in a signed, 15-minute URL parameter. Nothing about a pending request is stored.
-- `/oauth/consent`: asks for the owner's password if there is no session (the same check and failure limit as `/auth/login`), then names the client and its redirect host and lists the scopes as checkboxes. The owner may leave one unticked. Approving is a cookie-authenticated `POST`, so it gets the `Origin` check, and the page cannot be framed. These are two small server-rendered forms until step 9 restyles them.
+- `/oauth/consent`: asks for the owner's password if there is no session (the same check and failure limit as `/auth/login`), then names the client and its redirect host and lists the scopes as checkboxes. The owner may leave one unticked. Approving is a cookie-authenticated `POST`, so it gets the `Origin` check, and the page cannot be framed. These are two small server-rendered forms that work without script, with their own stylesheet in the web page's colours.
 - `POST /token`: PKCE (S256) code exchange and refresh. A code is single use and lasts 5 minutes. Access tokens (`sbo_...`) last an hour. Refresh tokens (`sbr_...`) last 90 days from their last use: each exchange spends the token and issues a fresh pair. Presenting a spent refresh token revokes the whole grant, since a copy exists somewhere. Everything is stored as a SHA-256 hash.
 - Revocation: `POST /revoke` (RFC 7009) for the client, `GET /oauth/grants` and `DELETE /oauth/grants/{id}` for the owner (a session only, like token management), and `sb oauth list|revoke`. Revoking either token of a grant, or the grant, ends it: every token it issued stops working at once, because each request checks the grant.
 
 A grant fixes its scopes; a refresh request asking for fewer still gets the grant's. An OAuth access token is accepted on `/mcp` only. The REST routes refuse it, so approving a connector never grants more than the MCP tools. A write made with one is recorded as `oauth:<client name>`; the name is the client's own claim and is only a label.
+
+## Web page
+
+A React app in `frontend/`, built by Vite into static files that FastAPI serves. It calls the same API as any other client. It is public because it contains no notes; everything private is fetched with the session cookie.
+
+- **Components** come from [Ephemera](https://github.com/kerrshift/ephemera) (MIT), a paper-styled shadcn/ui registry on Radix and Tailwind. The ones used are copied into `frontend/src/components/paper` from commit `838395f`, licence included, so the page does not depend on a young project staying around. A library was chosen over hand-written controls because the first, hand-written version looked generic.
+- **The build** runs in the Docker image and in CI. The output is not committed; without it `/` answers 503 and the API works as usual. `npm run dev` serves the page with reload and passes API calls to a local app.
+- **Views** live in the URL's fragment (`/#/note/<id>`, `/#/settings`), so the back button works and nothing collides with API paths. On a wide screen the note opens beside the timeline or answer; on a phone it replaces it.
+- **Note text is untrusted**, here too. It is turned into elements and text nodes by a small renderer of our own (`lib/markdown.ts`), never parsed as HTML: headings, lists, quotes, code, emphasis and http links; tables and images stay as typed. The Content-Security-Policy allows no inline script, nothing from another origin and (with Trusted Types) no `innerHTML`. The one inline style is the element Radix adds to lock scrolling behind a dialog, allowed by a nonce that is new on each load.
+- **Quote highlighting.** Quotes are verified against the markdown source but shown rendered, so the page matches them on letters and digits only.
+- **Drafts.** The capture box is kept in `localStorage` until the server has the note.
+- **Search and ask share one box.** Typing runs `GET /search` after a short pause (one embedding call); Ask runs `POST /ask` with analysis, streamed.
+- **Installable** through a web manifest. There is no service worker, so the page needs the network.
+- Fonts (Fraunces, Courier Prime and Caveat, all OFL) are bundled and served by the app, so no visit is reported to a font host.
+
+Scripts are checked in a browser by hand; the tests cover what is served, the headers and that no source parses text as markup.
 
 ## MCP server
 

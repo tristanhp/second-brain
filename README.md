@@ -2,7 +2,7 @@
 
 An AI-native second brain: capture a note in one gesture, and let agents classify it, link it, and serve the right information back at the right time, with evals that prove the answers and suggestions are good.
 
-> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers and AI titles are in place; authentication is in progress.
+> Status: building the MVP. Capture, indexing, versions, retrieval, sourced answers AI titles, authentication, the MCP server and the web page are in place.
 
 ## Development
 
@@ -14,7 +14,13 @@ Run everything (Postgres, migrations, app) in containers:
 docker compose up --build
 ```
 
-The app serves http://127.0.0.1:8000/health.
+The web page is at http://127.0.0.1:8000/ (set a password first, below) and the health check at http://127.0.0.1:8000/health.
+
+The page is built in the image. On the host, build it once (needs Node 22):
+
+```bash
+cd frontend && npm ci && npm run build
+```
 
 Or run only Postgres in a container and the app on the host, with reload. First fetch the reranker model once (about 24 MB, pinned by checksum; the tests need it too):
 
@@ -79,7 +85,7 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
 Checks, as run in CI:
 
 ```bash
-uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
 
 Tests need the Postgres container running. Each test session creates its own throwaway database on it and drops it at the end. A separate check runs the answering graph against the real Mistral models on the demo vault; it costs a few cents, so it is opt-in:

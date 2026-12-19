@@ -40,6 +40,7 @@ from second_brain.services.notes import (
 from second_brain.services.rerank import Reranker
 from second_brain.services.retrieval import SearchService
 from second_brain.services.titling import TitlingService
+from second_brain.web import mount as mount_web
 
 
 def create_app(
@@ -123,6 +124,7 @@ def create_app(
     app.include_router(notes.router)
     app.include_router(search.router)
     app.include_router(ask.router)
+    mount_web(app)
     for error in (NoteNotFoundError, InvalidNoteError, VersionConflictError, ProviderError):
         app.add_exception_handler(error, notes.handle_note_errors)
     return app

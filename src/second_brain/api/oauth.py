@@ -1,9 +1,9 @@
 """The browser side of OAuth for MCP clients, and the owner's list of grants.
 
 `/oauth/consent` is where an MCP client sends the owner: log in if needed, then say what the
-client may do. The pages are plain server-rendered HTML; step 9's web page restyles them. The
-protocol endpoints themselves (`/authorize`, `/token`, `/register`, `/revoke` and the
-metadata) come from the MCP SDK and are mounted in `main`.
+client may do. The pages are server-rendered forms that work without script, styled like the
+web page. The protocol endpoints themselves (`/authorize`, `/token`, `/register`,
+`/revoke` and the metadata) come from the MCP SDK and are mounted in `main`.
 """
 
 import uuid
@@ -30,22 +30,19 @@ SCOPE_TEXT = {
 }
 
 # The consent page must not be framed (clickjacking would approve a grant), and it needs
-# no script, no images and no other origin.
+# no script and no other origin. There is no `form-action`: browsers apply it to the redirect
+# back to the client as well, which would block the end of the flow. The referrer policy is
+# `same-origin` because under `no-referrer` browsers send `Origin: null` with a form, which the
+# CSRF check rightly refuses.
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+        "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
+        "frame-ancestors 'none'; base-uri 'none'"
     ),
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
 }
-
-STYLE = (
-    "body{font:16px/1.5 system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem}"
-    "button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}input[type=password]{font:inherit;"
-    "padding:.5rem;width:100%;box-sizing:border-box;margin:.5rem 0 1rem}"
-    "label{display:block;margin:.5rem 0}.error{color:#b00020}code{background:#eee;padding:0 .25rem}"
-)
 
 
 def _oauth(request: Request) -> OAuthService:
@@ -57,7 +54,10 @@ def _page(body: str, *, status: int = 200, headers: dict[str, str] | None = None
     html = (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>Second Brain</title><style>{STYLE}</style><body>{body}</body></html>"
+        '<meta name="color-scheme" content="light dark"><title>Second Brain</title>'
+        '<link rel="icon" href="/static/icons/icon.svg">'
+        '<link rel="stylesheet" href="/static/forms.css">'
+        f"<body><main>{body}</main></body></html>"
     )
     return HTMLResponse(html, status_code=status, headers={**PAGE_HEADERS, **(headers or {})})
 
@@ -79,8 +79,9 @@ def _login_page(signed: str, error: str | None = None, status: int = 200) -> HTM
         f"{problem}<form method=post action=/oauth/consent>"
         f'<input type=hidden name=request value="{escape(signed)}">'
         "<input type=hidden name=action value=login>"
-        "<label>Password<input type=password name=password autocomplete=current-password "
-        "required autofocus></label><button type=submit>Log in</button></form>",
+        "<label class=field>Password<input type=password name=password "
+        "autocomplete=current-password required autofocus></label>"
+        "<div class=actions><button class=primary type=submit>Log in</button></div></form>",
         status=status,
     )
 
@@ -91,8 +92,8 @@ async def _consent_page(
     name = await oauth.client_label(pending.client_id)
     returns_to = urlsplit(pending.redirect_uri).netloc
     boxes = "".join(
-        f"<label><input type=checkbox name=scope value={escape(scope)} checked> "
-        f"{escape(SCOPE_TEXT[scope])} <code>{escape(scope)}</code></label>"
+        f"<label class=check><input type=checkbox name=scope value={escape(scope)} checked> "
+        f"<span>{escape(SCOPE_TEXT[scope])} <code>{escape(scope)}</code></span></label>"
         for scope in pending.scopes
     )
     problem = f"<p class=error>{escape(error)}</p>" if error else ""
@@ -103,8 +104,8 @@ async def _consent_page(
         f"{problem}<form method=post action=/oauth/consent>"
         f'<input type=hidden name=request value="{escape(signed)}">'
         f"<p>Allow it to:</p>{boxes}"
-        "<button type=submit name=action value=approve>Allow</button>"
-        "<button type=submit name=action value=deny>Deny</button></form>",
+        "<div class=actions><button class=primary type=submit name=action value=approve>Allow"
+        "</button><button type=submit name=action value=deny>Deny</button></div></form>",
     )
 
 
