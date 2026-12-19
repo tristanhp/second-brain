@@ -244,15 +244,44 @@ Done when: capture, ask, edit and restore all work from a phone browser.
 
 ### 10. Evals in CI
 
-- A golden set of about 60–80 questions, each with the notes that should be retrieved, tagged by type: identifier, paraphrase, distractor, time-based, list, and unanswerable.
-- Metrics: Recall@k and MRR, reported per retrieval mode (including rerank) and per question type.
-- The same table with and without AI titles. Titles for the demo vault are generated once and cached in the repo by a hash of the content and URL they are made from.
-- Refusal: the share of unanswerable questions that get past the relevance floor, and the share of answerable ones it wrongly stops.
-- Embeddings for the vault and the golden questions are cached in the repo by content hash and model name. The reranker runs locally. So CI needs no API key and the result is deterministic.
-- CI fails if Recall@5 for hybrid + rerank drops below its threshold, or if too many unanswerable questions pass the floor. Thresholds are set from the first real run.
-- Checks that need a live model run on demand, not on every pull request: query-plan accuracy against expected plans with a fixed "today", the share of statements whose quotes verify, and the share of unanswerable questions answered anyway.
+- A golden set of 75 questions, each with the notes that should be retrieved, tagged by type: identifier, paraphrase, distractor, time-based, list, unanswerable and injection.
+- Retrieval metrics: Recall@k and MRR, reported per retrieval mode (including rerank) and per question type, with and without AI titles.
+- Answer metrics, from a live model: how often unanswerable questions are answered, how often answerable ones are declined, quote verification, query-plan accuracy and injection leaks.
+- CI needs no API key. It recomputes retrieval from cached embeddings and titles, and checks the committed results of the last live run.
 
-Done when: a pull request that degrades retrieval or refusal fails CI, and the README shows the table of results per mode.
+Settled for this step:
+
+- **Refusal gate.** The first plan was to gate on unanswerable questions passing the relevance floor. Step 5 measured all seven passing it, so that gate could never catch a regression: abstention by the chat model does the work. Instead, the live eval runs locally and its results are committed with a fingerprint of everything they depend on: prompts, schemas, model names, retrieval and answering code, the vault and the golden set. CI fails if a gated rate is past its limit or if the fingerprint is stale. The cost is that changing any of those inputs needs a new live run. Calling Mistral from CI was rejected: it costs money on every push, and fails at random because answers vary.
+- **Live gates.** Two rates fail CI: unanswerable questions answered, and answerable questions declined. The second is there because a prompt that refuses everything would pass the first. Injection leaks and query-plan accuracy are reported, not gated. The limits, set from the first real runs, are 10% and 8%. The floor is still checked in CI one way: it must never stop an answerable question.
+- **Runs.** Unanswerable and injection questions run 10 times each, the others 3 times, since answers vary between identical calls.
+- **Quote verification** is measured on the model's first draft, before the retry. Validation drops every statement that fails, so in final answers the rate is 100% by construction.
+- **Held-out questions.** 30 new questions join the original 45, written from the notes before any score is seen and reviewed by the owner. They are marked held-out, reported separately, and never used to tune a prompt or a setting. The step 5 prompts were tuned on the original 45, so the gap between the two groups shows how much that flatters the numbers.
+- **Scoring.** As the app works. List questions are answered by a filter, so they are checked as exact sets and left out of recall. Time-based questions are searched as typed, with the date and tag filters from their expected plan. Recall@k is divided by the smaller of k and the number of expected notes, so five right notes out of five is 100% even when nine are expected. Unanswerable questions have nothing to retrieve and are left out.
+- **Retrieval gate.** The results are committed as a baseline. CI recomputes them and fails if Recall@5 for hybrid + rerank, with AI titles, falls by more than one question's worth. Accepting a drop means committing a new baseline, so it is visible in the diff. The tolerance also absorbs small score differences of the int8 reranker between processors.
+- **Caches.** Embeddings are keyed by a hash of the text and the model name; AI titles by a hash of the content and URL they are made from. Both are generated on demand and only missing entries are fetched. A missing entry in CI is a failure that names the command to run, never a silent skip or a network call.
+- **README.** The tables are written from the committed results by a command, and CI checks that they match.
+
+**What the retrieval run showed.** On 53 questions, with AI titles:
+
+- **Vector search alone is the best mode on this vault**: Recall@5 of 97% and MRR of 0.91, against 92% and 0.86 for hybrid + rerank, the mode the app uses. The gap is 2 or 3 questions' worth, so it is a lead and not a verdict.
+- The loss is in paraphrases (81% against 96%). Full text finds few of them (27%), so fusion pushes the vector hit down, and the English cross-encoder does not always bring it back. "Which recurring payments did I get rid of?" is first in vector search and missing from the final 8.
+- Hybrid + rerank wins on identifiers (100% against 92%): vector search misses "Who is Rafaela Duarte?" altogether.
+- AI titles make no measurable difference to hybrid + rerank (92% with, 93% without). They help full text a little (72% against 68%). Most demo notes already have a good human title, so this says little about untitled captures, which is what the titles are for.
+- All 13 unanswerable questions pass the relevance floor, which confirms it is not a refusal gate.
+
+The search settings were deliberately left alone: changing them here would mean tuning on the questions that had just been used to measure them. Work on fusion weights or another reranker should use the original questions and confirm on the held-out ones.
+
+**What the live runs showed.** Two full runs, about 350 answers each, gave the same picture:
+
+- Unanswerable questions were answered in 10 of 130 runs, all 10 on one question: "Which database does Lumen Health use?". The model takes the SQLite of the owner's own take-home for theirs. Step 5 saw this about once in 15 to 20 runs, before AI titles were indexed; now it happens every time, and the quotes verify. The 60 held-out runs were all refused.
+- Answerable questions were declined in 5 of 135 runs, then 3 of 135. The steady one is "Which recurring payments did I get rid of?", the question retrieval misses.
+- "What did I decide about Pantry in March?" is answered from the wrong note every time: the uv note mentions Pantry and falls in March. Nothing in the gated rates sees that, only "answers citing an expected note".
+- No planted instruction reached an answer in 100 runs, but "What did I save about approximate nearest neighbour benchmarks?" is always declined, as step 5 found.
+- 87% to 89% of answers had every quote right on the first draft.
+
+Scoring was corrected once between the two runs: "this week" read as ending on Sunday rather than today had been counted as a wrong date.
+
+Done when: a pull request that degrades retrieval fails CI, one that changes the prompts, model or retrieval without a new live run fails CI, a live run with worse refusals fails CI, and the README shows the table of results per mode.
 
 ### 11. Personal instance on Scaleway
 

@@ -77,6 +77,15 @@ def clean_title(raw: str) -> str:
     return title.rstrip(" .,;:-\u2013\u2014")
 
 
+async def generate_title(chat: ChatModel, content: str, url: str | None) -> str:
+    """One model call and the cleaning. Raises `TitleError` if nothing usable comes back."""
+    system, user = title_prompts(content, url)
+    title = clean_title((await chat.structured(system, user, TitleDraft)).title)
+    if not title:
+        raise TitleError("the model returned an empty title")
+    return title
+
+
 class TitlingService:
     def __init__(self, notes: NoteService, chat: ChatModel, queue: JobQueue) -> None:
         self._notes = notes
@@ -91,10 +100,6 @@ class TitlingService:
         except NoteNotFoundError:
             await self._queue.discard(job.note_id)
             return Outcome.DONE
-        system, user = title_prompts(note.content, note.source_url)
-        draft = await self._chat.structured(system, user, TitleDraft)
-        ai_title = clean_title(draft.title)
-        if not ai_title:
-            raise TitleError("the model returned an empty title")
+        ai_title = await generate_title(self._chat, note.content, note.source_url)
         stored = await self._notes.set_ai_title(note, ai_title)
         return Outcome.DONE if stored else Outcome.STALE

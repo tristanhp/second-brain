@@ -1,5 +1,5 @@
 """The `sb` command line: import notes, run queued jobs, manage tokens and OAuth grants, fetch
-the reranker."""
+the reranker, run the evals."""
 
 import argparse
 import asyncio
@@ -20,6 +20,7 @@ from second_brain.auth.sessions import SessionService
 from second_brain.auth.tokens import READ, WRITE, TokenError, TokenService
 from second_brain.config import get_settings
 from second_brain.db.engine import create_engine, create_session_factory
+from second_brain.evals import commands as evals
 from second_brain.providers.factory import build_chat, build_embedder
 from second_brain.services.importer import import_folder
 from second_brain.services.jobs import Job, JobQueue, Outcome, Worker
@@ -217,6 +218,12 @@ def main(argv: list[str] | None = None) -> int:
         "id", type=uuid.UUID
     )
     commands.add_parser("fetch-reranker", help="download the pinned reranker model")
+    evaluate = commands.add_parser("eval", help="measure retrieval and answers").add_subparsers(
+        dest="verb", required=True
+    )
+    evaluate.add_parser("retrieval", help="measure retrieval and write the new baseline")
+    evaluate.add_parser("live", help="answer the golden questions on the real model (costs)")
+    evaluate.add_parser("check", help="fail if quality dropped or results are stale (CI)")
     args = parser.parse_args(argv)
 
     try:
@@ -224,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
             for path in fetch_files(get_settings()):
                 print(path)
             return 0
+        if args.command == "eval":
+            return evals.run(args.verb, get_settings())
         if args.command == "set-password":
             return _set_password()
         if args.command == "token":

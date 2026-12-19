@@ -75,6 +75,11 @@ jobs:
       - run: npm run build
         working-directory: frontend
       - run: uv run pytest
+      # In this job rather than its own, so the required checks on `main` already cover it.
+      - name: Eval gates (no API key)
+        run: uv run sb eval check
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
   compose:
     name: docker compose up serves /health

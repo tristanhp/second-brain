@@ -61,7 +61,7 @@ The demo vault is stricter than the importer, so the tests can rely on it: every
 
 ## The golden set
 
-`evals/golden.yaml` holds 45 questions with their expected notes, written together with the traps they test. "Today" is fixed at 2026-11-20 in Europe/Paris, so time-based questions are reproducible.
+`evals/golden.yaml` holds 75 questions with their expected notes. The first 45 were written together with the traps they test, and the answering prompts were tuned on them. The other 30 are marked `held_out: true`: they were written from the notes before any score was seen, are reported separately, and must never be used to tune a prompt or a setting. None of them is an injection question, since the vault's five hostile notes are all used by the first group. "Today" is fixed at 2026-11-20 in Europe/Paris, so time-based questions are reproducible.
 
 | Type | What it tests | Example |
 |---|---|---|

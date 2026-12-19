@@ -6,14 +6,12 @@ docker compose database), migrates it to head, and drops it afterwards.
 """
 
 import os
-import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import date
 
 import httpx
 import psycopg
 import pytest
-from alembic import command
 from alembic.config import Config
 from argon2 import PasswordHasher
 from fastapi import FastAPI
@@ -22,6 +20,7 @@ from sqlalchemy.engine import make_url
 
 from second_brain.auth.sessions import COOKIE_NAME
 from second_brain.config import Settings
+from second_brain.evals.database import throwaway_database
 from second_brain.main import create_app
 from second_brain.providers.fake import FakeChat, FakeEmbedder
 
@@ -62,23 +61,16 @@ def _libpq(url: str) -> str:
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
     server_url = os.environ.get("TEST_DATABASE_URL", DEFAULT_URL)
-    name = f"second_brain_test_{uuid.uuid4().hex[:8]}"
     try:
-        admin = psycopg.connect(_libpq(server_url), autocommit=True)
+        psycopg.connect(_libpq(server_url)).close()
     except psycopg.OperationalError as exc:
         pytest.exit(
             f"Cannot reach Postgres at {make_url(server_url).render_as_string()}: {exc}\n"
             "Start it with `docker compose up -d db`, or set TEST_DATABASE_URL.",
             returncode=2,
         )
-    with admin:
-        admin.execute(f'CREATE DATABASE "{name}"')
-        url = make_url(server_url).set(database=name).render_as_string(hide_password=False)
-        try:
-            command.upgrade(alembic_config(url), "head")
-            yield url
-        finally:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    with throwaway_database(server_url, "second_brain_test") as url:
+        yield url
 
 
 @pytest.fixture
