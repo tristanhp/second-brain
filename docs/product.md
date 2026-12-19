@@ -41,15 +41,15 @@ The benchmark measures retrieval with and without AI titles, so the README shows
 
 ## The web page
 
-For the owner, on a phone first.
+For the owner, on a phone first. It looks like a French school notebook: a pink margin line that holds dates and kinds, blue ink, ruled squares where you write, plain paper where you read, and a highlighter on quoted sources. A dark version follows the device's setting.
 
-- **Top:** the capture box. Multi-line, accepts pasted text, a URL, or a `.md` file. If saving fails, the text stays in the box.
+- **Top:** the capture box. Multi-line, accepts pasted text, a URL, or a `.md` file. If saving fails, the text stays in the box, and unsent text survives closing the app.
 - **Below:** the timeline, newest first. Each entry shows the title, the first lines, the date and the kind of capture.
-- **Ask** is one tap away at the top. An answer is a list of statements with numbered markers; tapping one opens the source note at the highlighted quote. List questions return notes, not prose.
-- **A note** opens to its content, an edit button and its version history, with restore.
+- **One box to search and ask.** Matching notes appear as you pause typing; Ask writes an answer. An answer is a list of statements with numbered markers; tapping one opens the source note at the highlighted quote. List questions return notes, not prose.
+- **A note** opens to its content, an edit button and its version history, with restore. It can be deleted, on a second press.
 - **Settings:** API tokens and connected apps, each revocable.
 
-It installs to the phone's home screen. There is no build step and no framework.
+On a wide screen, the note opens beside the answer, so a claim and its source are read together. It installs to the phone's home screen. There is no build step and no framework.
 
 ## Inside Claude
 

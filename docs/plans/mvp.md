@@ -231,6 +231,15 @@ One page, as described in [product](../product.md):
 
 Installable to the phone's home screen. No build step.
 
+Settled for this step:
+
+- **Look.** An annotated French school notebook: margin, Seyes ruling where you write, highlighter on sources. Dark mode follows the device.
+- **Hand-written.** No component library. UI kits were weighed and deferred: most are React, so they would bring a build step. To revisit after this version.
+- **One box** to search (as you type) and to ask.
+- **Wide screens** show the note beside the timeline or answer.
+- **Markdown** through a small renderer of our own, under a strict Content-Security-Policy.
+- **Extras.** Deleting a note, and keeping unsent drafts on the device. Android's share sheet is not included.
+
 Done when: capture, ask, edit and restore all work from a phone browser.
 
 ### 10. Evals in CI

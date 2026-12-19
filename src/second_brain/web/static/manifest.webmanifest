@@ -1,0 +1,17 @@
+{
+  "name": "Second Brain",
+  "short_name": "Second Brain",
+  "description": "Keep a thought, find it again with its source.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/static/icons/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/static/icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/static/icons/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/static/icons/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

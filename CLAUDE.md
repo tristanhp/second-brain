@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs) and 7 (authentication) are merged. Step 8, the MCP server with token auth and OAuth, is in progress on `step-8-mcp`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs), 7 (authentication) and 8 (MCP server with token auth and OAuth) are merged. Step 9, the web page, is in progress on `step-9-web`; its open decisions are settled in the MVP plan.
 
 ## Stack
 
@@ -72,7 +72,7 @@ Directories beyond what exists today follow the plan in the architecture doc.
 3. **Mocks only at the boundaries.** Tests use a real Postgres. Only chat and embedding calls are faked, with the deterministic fakes in `providers/fake.py`.
 4. **One provider module.** Nothing outside `providers/mistral.py` imports a provider SDK.
 5. **One service layer.** REST routes and MCP tools are thin adapters with no logic of their own.
-6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata).
+6. **Authenticated by default.** Every route requires auth unless it is explicitly listed as public (health, login, OAuth metadata, the web page's static files).
 7. **Migrations arrive with the step that uses them.** No tables ahead of the code that needs them.
 8. **Nothing lives only in the process.** State goes in Postgres, jobs survive the process stopping, migrations never run at app startup, and idle database connections get closed. This keeps scale-to-zero hosting open.
 
