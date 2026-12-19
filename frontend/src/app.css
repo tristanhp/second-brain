@@ -1,0 +1,59 @@
+/* Ephemera (components/paper, MIT) supplies the paper, the ink and the controls. This file
+   only lays the page out and styles note text. */
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/fraunces/wght-italic.css";
+@import "@fontsource/courier-prime/400.css";
+@import "@fontsource/courier-prime/700.css";
+@import "@fontsource/caveat/400.css";
+@import "./components/paper/paper.css";
+
+:root {
+  --font-type: "Courier Prime", ui-monospace, monospace;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-hand: "Caveat", cursive;
+  --highlight: #ffe94d;
+}
+:root[data-paper="carbon"] { --highlight: #6a5a14; }
+
+body {
+  font: 16px/1.55 var(--font-display);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  min-height: 100dvh;
+}
+[hidden] { display: none !important; }
+::selection, mark { background: var(--highlight); color: inherit; }
+mark { padding: 1px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+.typed { font-family: var(--font-type); }
+.caps { font: 700 11px/1.5 var(--font-type); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-muted); }
+.column { display: flex; flex-direction: column; gap: 16px; padding: 0 16px 48px; }
+
+.book { max-width: 1400px; margin: 0 auto; }
+.pane { display: none; }
+@media (min-width: 960px) {
+  .book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); height: 100dvh; }
+  .book > * { min-height: 0; overflow-y: auto; }
+  .pane { display: block; padding-top: 16px; border-left: 1px dashed var(--edge); }
+  .back { display: none; }
+}
+@media (max-width: 959px) {
+  .book.reading > .main { display: none; }
+  .book.reading > .pane { display: block; padding-top: 12px; }
+}
+
+/* A note's text, built by lib/markdown.ts. */
+.text { font-size: 17px; line-height: 1.6; }
+.text > * + * { margin-top: 12px; }
+.text h3 { font-size: 19px; font-weight: 600; margin-top: 20px; }
+.text h4 { font-size: 17px; font-weight: 600; margin-top: 16px; }
+.text ul { list-style: disc; padding-left: 22px; }
+.text ol { list-style: decimal; padding-left: 22px; }
+.text a, a.plain { color: var(--pen); text-decoration: underline; text-underline-offset: 3px; }
+.text code { font: 0.9em var(--font-type); background: var(--paper-sunk); padding: 1px 4px; border-radius: 3px; }
+.text pre { overflow-x: auto; background: var(--paper-sunk); padding: 10px 12px; font-size: 14px; }
+.text pre code { background: none; padding: 0; }
+.text blockquote { border-left: 2px solid var(--margin); padding-left: 12px; color: var(--ink-muted); }
+.text .lines { white-space: pre-wrap; }
+.text hr { border: 0; border-top: 1px dashed var(--edge); }

@@ -22,5 +22,9 @@ dist/
 .idea/
 .DS_Store
 
+# The web page, built from frontend/ by `npm run build`
+src/second_brain/web/static/
+frontend/node_modules/
+
 # Downloaded model files (`sb fetch-reranker`)
 /models/

@@ -1,8 +1,8 @@
 """The browser side of OAuth for MCP clients, and the owner's list of grants.
 
 `/oauth/consent` is where an MCP client sends the owner: log in if needed, then say what the
-client may do. The pages are server-rendered forms that work without script and share the web
-page's stylesheet. The protocol endpoints themselves (`/authorize`, `/token`, `/register`,
+client may do. The pages are server-rendered forms that work without script, styled like the
+web page. The protocol endpoints themselves (`/authorize`, `/token`, `/register`,
 `/revoke` and the metadata) come from the MCP SDK and are mounted in `main`.
 """
 
@@ -56,9 +56,8 @@ def _page(body: str, *, status: int = 200, headers: dict[str, str] | None = None
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="color-scheme" content="light dark"><title>Second Brain</title>'
         '<link rel="icon" href="/static/icons/icon.svg">'
-        '<link rel="stylesheet" href="/static/app.css">'
-        f'<body class="single"><main class="sheet"><div class="entry"><div class="body">{body}'
-        "</div></div></main></body></html>"
+        '<link rel="stylesheet" href="/static/forms.css">'
+        f"<body><main>{body}</main></body></html>"
     )
     return HTMLResponse(html, status_code=status, headers={**PAGE_HEADERS, **(headers or {})})
 

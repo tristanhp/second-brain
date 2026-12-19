@@ -27,7 +27,7 @@ Voice capture, fetching the content of links, AI summaries and auto-tags, PARA c
 | Auth | Owner password login, API tokens, OAuth for MCP |
 | MCP | Python MCP SDK, streamable HTTP, mounted in the FastAPI app |
 | Background work | A Postgres job table worked by a loop in the app process, with leases so no job is lost if the process stops |
-| Web UI | One plain page served by FastAPI, phone first, installable |
+| Web UI | A React app served by FastAPI, phone first, installable |
 | Packaging | Dockerfile + docker-compose (app + Postgres; Caddy if always-on) |
 | Hosting | Scaleway: an always-on Instance or scale-to-zero serverless, chosen at step 11 |
 | CI | GitHub Actions: lint, tests, retrieval eval gate |
@@ -229,12 +229,12 @@ One page, as described in [product](../product.md):
 - A note view with edit, title editing and version history with restore.
 - Settings for tokens and connected apps.
 
-Installable to the phone's home screen. No build step.
+Installable to the phone's home screen.
 
 Settled for this step:
 
-- **Look.** An annotated French school notebook: margin, Seyes ruling where you write, highlighter on sources. Dark mode follows the device.
-- **Hand-written.** No component library. UI kits were weighed and deferred: most are React, so they would bring a build step. To revisit after this version.
+- **Library.** Ephemera, a paper-styled shadcn/ui registry, with React, Tailwind and Vite. This replaces the earlier "no build step, no framework": a hand-written version was built first and looked generic. Looseleaf, PlopUI and Sketchbook UI were weighed too. A graph view waits for v2, since notes are not linked yet.
+- **Paper.** Cream, and Carbon when the device is dark.
 - **One box** to search (as you type) and to ask.
 - **Wide screens** show the note beside the timeline or answer.
 - **Markdown** through a small renderer of our own, under a strict Content-Security-Policy.

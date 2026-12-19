@@ -34,6 +34,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/second_brain"]
+# The built web page is ignored by git and belongs in the wheel all the same.
+artifacts = ["src/second_brain/web/static/**"]
 
 [tool.ruff]
 line-length = 100

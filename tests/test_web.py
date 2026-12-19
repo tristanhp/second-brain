@@ -1,20 +1,30 @@
 """The web page: what is public, what the policy allows, and that nothing is missing.
 
-The behaviour of the scripts is checked in a browser, not here.
+Needs the page built (`npm ci && npm run build` in frontend/). The behaviour of the scripts
+is checked in a browser, not here.
 """
 
 import json
 import re
+from pathlib import Path
 
 import httpx
 import pytest
 
-from second_brain.web import STATIC
+from second_brain.web import NONCE_PLACEHOLDER, STATIC
 
-SCRIPTS = sorted((STATIC / "js").glob("*.js"))
+SOURCES = Path(__file__).parents[1] / "frontend" / "src"
+SCRIPTS = sorted(p for p in SOURCES.rglob("*") if p.suffix in {".ts", ".tsx"})
 
 
-async def test_the_page_is_public_and_locked_down(anonymous: httpx.AsyncClient) -> None:
+@pytest.fixture
+def built() -> None:
+    assert (STATIC / "index.html").is_file(), "run `npm ci && npm run build` in frontend/"
+
+
+async def test_the_page_is_public_and_locked_down(
+    built: None, anonymous: httpx.AsyncClient
+) -> None:
     page = await anonymous.get("/")
 
     assert page.status_code == 200
@@ -26,43 +36,51 @@ async def test_the_page_is_public_and_locked_down(anonymous: httpx.AsyncClient) 
     assert "unsafe" not in policy
 
 
-async def test_everything_the_page_names_is_served(anonymous: httpx.AsyncClient) -> None:
+async def test_each_load_gets_its_own_style_nonce(
+    built: None, anonymous: httpx.AsyncClient
+) -> None:
+    pages = [await anonymous.get("/") for _ in range(2)]
+    nonces = []
+    for page in pages:
+        nonce = re.findall(r"'nonce-([^']+)'", page.headers["content-security-policy"])[0]
+        assert f'content="{nonce}"' in page.text
+        assert NONCE_PLACEHOLDER not in page.text
+        nonces.append(nonce)
+
+    assert nonces[0] != nonces[1]
+
+
+async def test_everything_the_page_names_is_served(
+    built: None, anonymous: httpx.AsyncClient
+) -> None:
     html = (await anonymous.get("/")).text
     manifest = json.loads((await anonymous.get("/static/manifest.webmanifest")).text)
-    css = (await anonymous.get("/static/app.css")).text
     named = set(re.findall(r'(?:href|src)="(/static/[^"]+)"', html))
     named |= {icon["src"] for icon in manifest["icons"]}
-    named |= {f"/static/{font}" for font in re.findall(r'url\("(fonts/[^"]+)"\)', css)}
-    for script in SCRIPTS:
-        named |= {f"/static/js/{m}" for m in re.findall(r'from "\./([^"]+)"', script.read_text())}
+    named.add("/static/forms.css")  # the login and consent pages
+    for sheet in [path for path in named if path.endswith(".css")]:
+        css = (await anonymous.get(sheet)).text
+        named |= set(re.findall(r"url\((/static/[^)]+)\)", css))
 
-    assert named
+    assert any(path.endswith(".woff2") for path in named)
     for path in named:
         assert (await anonymous.get(path)).status_code == 200, path
 
 
-async def test_scripts_and_styles_are_checked_for_newer_versions(
-    anonymous: httpx.AsyncClient,
+async def test_only_content_named_files_are_cached_for_long(
+    built: None, anonymous: httpx.AsyncClient
 ) -> None:
-    script = await anonymous.get("/static/js/app.js")
-    font = await anonymous.get("/static/fonts/gentium-400.woff2")
+    script = re.findall(r'src="(/static/assets/[^"]+\.js)"', (await anonymous.get("/")).text)[0]
 
-    assert script.headers["content-type"].startswith("text/javascript")
-    assert script.headers["cache-control"] == "no-cache"
-    assert "max-age" in font.headers["cache-control"]
+    assert "immutable" in (await anonymous.get(script)).headers["cache-control"]
+    assert (await anonymous.get("/static/forms.css")).headers["cache-control"] == "no-cache"
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
-def test_scripts_never_parse_text_as_markup(script: object) -> None:
+def test_scripts_never_parse_text_as_markup(script: Path) -> None:
     """Note text is untrusted (design rule 1). Trusted Types enforces this in some browsers;
     this keeps it true for the rest."""
-    source = script.read_text()  # type: ignore[attr-defined]
+    source = re.sub(r"//.*", "", script.read_text())
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
-        assert sink not in re.sub(r"//.*", "", source)
-
-
-def test_the_page_has_no_inline_script_or_style() -> None:
-    html = (STATIC / "index.html").read_text()
-
-    assert "<style" not in html and " style=" not in html
-    assert all("src=" in tag for tag in re.findall(r"<script[^>]*>", html))
+        assert sink not in source
+    assert "dangerouslySetInnerHTML" not in source

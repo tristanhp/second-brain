@@ -41,7 +41,7 @@ The benchmark measures retrieval with and without AI titles, so the README shows
 
 ## The web page
 
-For the owner, on a phone first. It looks like a French school notebook: a pink margin line that holds dates and kinds, blue ink, ruled squares where you write, plain paper where you read, and a highlighter on quoted sources. A dark version follows the device's setting.
+For the owner, on a phone first. It looks like stationery: index cards, a ruled pad where you write, typewriter labels, and a highlighter on quoted sources. Cream paper by day, carbon by night, following the device.
 
 - **Top:** the capture box. Multi-line, accepts pasted text, a URL, or a `.md` file. If saving fails, the text stays in the box, and unsent text survives closing the app.
 - **Below:** the timeline, newest first. Each entry shows the title, the first lines, the date and the kind of capture.
@@ -49,7 +49,7 @@ For the owner, on a phone first. It looks like a French school notebook: a pink 
 - **A note** opens to its content, an edit button and its version history, with restore. It can be deleted, on a second press.
 - **Settings:** API tokens and connected apps, each revocable.
 
-On a wide screen, the note opens beside the answer, so a claim and its source are read together. It installs to the phone's home screen. There is no build step and no framework.
+On a wide screen, the note opens beside the answer, so a claim and its source are read together. It installs to the phone's home screen. It is a React app with a paper component library.
 
 ## Inside Claude
 

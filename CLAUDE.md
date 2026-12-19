@@ -17,7 +17,7 @@ Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retri
 
 ## Stack
 
-Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose locally. Deployed on Scaleway at step 11, either an always-on Instance with Caddy or a scale-to-zero Serverless Container on Serverless SQL Database; the app must run unchanged on both.
+Python 3.12 with `uv`, FastAPI and Pydantic v2, async SQLAlchemy 2 on psycopg 3, Alembic, Postgres 17 with pgvector, LangGraph, the Python MCP SDK, Mistral API for chat and embeddings (`mistral-embed`, 1024 dimensions), a local ONNX cross-encoder for reranking. The web page is React, TypeScript and Tailwind, built by Vite. Ruff, strict mypy, pytest with pytest-asyncio. Docker compose locally. Deployed on Scaleway at step 11, either an always-on Instance with Caddy or a scale-to-zero Serverless Container on Serverless SQL Database; the app must run unchanged on both.
 
 The code is async throughout. Don't introduce sync database or HTTP calls in request paths.
 
@@ -27,6 +27,7 @@ The code is async throughout. Don't introduce sync database or HTTP calls in req
 docker compose up -d db                      # Postgres for tests and local runs
 uv run sb fetch-reranker                     # once: the reranker model, needed by app and tests
 uv run alembic upgrade head                  # migrate the local database
+(cd frontend && npm ci && npm run build)     # once, and after page changes: tests need it
 uv run uvicorn second_brain.main:app --reload
 uv run sb import demo_vault                  # load a markdown folder and title it (needs MISTRAL_API_KEY, or EMBEDDER=fake CHAT=fake)
 uv run sb token create <name> [--write]      # API token for scripts and Claude Code, shown once
@@ -39,7 +40,7 @@ uv run pytest -m live                        # answering and titling against rea
 The full check, identical to CI. Run it before every push:
 
 ```bash
-uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+(cd frontend && npm ci && npm run check && npm run build) && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
 
 Add a migration with `uv run alembic revision -m "<what it does>"`, then write `upgrade` and `downgrade` by hand.
@@ -55,6 +56,7 @@ src/second_brain/
   services/      all logic: notes, chunking, retrieval, rerank, answering, jobs
   providers/     ChatModel / Embedder protocols, mistral.py, fake.py
   auth/  mcp/  web/  evals/
+frontend/        the web page; components/paper is copied from Ephemera, don't restyle it in place
 migrations/      Alembic, async env reading DATABASE_URL
 tests/           real-Postgres tests; conftest creates a throwaway database per session
 demo_vault/      157 invented notes; format and traps in docs/demo-vault.md
