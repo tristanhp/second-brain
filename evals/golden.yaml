@@ -414,3 +414,277 @@ questions:
     answer: >-
       Duplicate dispatch orders on 23 February, caused by a Kafka rebalance
       redelivering messages to a consumer that was not idempotent yet.
+
+  # Held-out questions, added in step 10. They were written from the notes before any
+  # score was seen, and are reported apart from the ones above. Never tune a prompt or a
+  # setting on them: their only value is that nothing has been fitted to them.
+  - id: identifier-08
+    type: identifier
+    held_out: true
+    question: How long is HAL-4410 estimated to take?
+    expected: [1-Projects/halvard-waypoint/multi-depot-spike.md]
+    distractors: [1-Projects/halvard-waypoint/team-meeting-2026-11-12.md]
+    answer: Three weeks, including tests on the two carriers who asked for it.
+
+  - id: identifier-09
+    type: identifier
+    held_out: true
+    question: When does Postgres return SQLSTATE 23P01?
+    expected: [3-Resources/engineering/postgres-exclusion-constraints.md]
+    distractors: [1-Projects/pantry-app/deadlock-40P01.md]
+    answer: >-
+      When an insert violates an exclusion constraint, such as a second booking
+      for the same practitioner on an overlapping slot.
+
+  - id: identifier-10
+    type: identifier
+    held_out: true
+    question: How is the waypoint.primary flag used to roll back?
+    expected: [1-Projects/halvard-waypoint/cutover-runbook.md]
+    answer: Flip it back. Waypoint keeps writing, so no data is lost.
+
+  - id: identifier-11
+    type: identifier
+    held_out: true
+    question: How full is the disk on pg-replica-2?
+    expected: [1-Projects/halvard-waypoint/oncall-handover-2026-11-17.md]
+    answer: 78%, with a ticket open with the platform team.
+
+  - id: identifier-12
+    type: identifier
+    held_out: true
+    question: Who is Rafaela Duarte?
+    expected: [1-Projects/job-search-2026/orbital-pay-onsite.md]
+    answer: VP Engineering at Orbital Pay, who ran the values round of the onsite.
+
+  - id: paraphrase-08
+    type: paraphrase
+    held_out: true
+    question: What did the lab results show when I was feeling exhausted all the time?
+    expected: [2-Areas/health/blood-test-2026.md]
+    distractors: [2-Areas/health/sleep-changes.md]
+    answer: Low ferritin (18 ng/mL) and insufficient vitamin D (21 ng/mL), the rest in range.
+
+  - id: paraphrase-09
+    type: paraphrase
+    held_out: true
+    question: How can the database stop two people from reserving the same time?
+    expected:
+      - 3-Resources/engineering/postgres-exclusion-constraints.md
+      - 1-Projects/job-search-2026/lumen-health-rejection.md
+    answer: >-
+      An exclusion constraint on the practitioner and the slot range, so one of
+      two overlapping inserts fails.
+
+  - id: paraphrase-10
+    type: paraphrase
+    held_out: true
+    question: Which recurring payments did I get rid of?
+    expected: [2-Areas/finances/subscriptions-audit.md]
+    answer: The second video streaming service, the language app and the meal kit.
+
+  - id: paraphrase-11
+    type: paraphrase
+    held_out: true
+    question: Why did my employer refuse to move me up a level?
+    expected:
+      - 2-Areas/career/promotion-outcome.md
+      - 1-Projects/job-search-2026/overview.md
+    answer: Strong execution, but not enough cross-team scope yet.
+
+  - id: paraphrase-12
+    type: paraphrase
+    held_out: true
+    question: How often do the houseplants need a drink?
+    expected: [2-Areas/home/plants.md]
+    answer: >-
+      The monstera every 10 days and less in winter, the pothos when the soil is
+      dry two centimetres down, the basil every day in summer.
+
+  - id: paraphrase-13
+    type: paraphrase
+    held_out: true
+    question: How do I make sure a message still goes out if the service crashes right after saving?
+    expected: [3-Resources/engineering/outbox-pattern.md]
+    answer: >-
+      Insert the event into an outbox table in the same transaction as the write,
+      and let a relay publish it and mark it sent.
+
+  - id: distractor-08
+    type: distractor
+    held_out: true
+    question: What finishing time was I aiming for in the original half-marathon plan?
+    expected: [4-Archives/paris-half-2026/training-plan.md]
+    distractors: [4-Archives/paris-half-2026/training-plan-revised.md]
+    answer: 1:45.
+
+  - id: distractor-09
+    type: distractor
+    held_out: true
+    question: How long did the eggs bake in my first shakshuka recipe?
+    expected: [2-Areas/cooking/shakshuka-v1.md]
+    distractors: [2-Areas/cooking/shakshuka-v2.md]
+    answer: 12 minutes at 190 °C.
+
+  - id: distractor-10
+    type: distractor
+    held_out: true
+    question: How much rent do I pay now?
+    expected: [2-Areas/home/rent-increase.md]
+    distractors: [2-Areas/finances/budget-2026.md]
+    answer: €1,278 a month since 1 August, up from €1,240.
+
+  - id: distractor-11
+    type: distractor
+    held_out: true
+    question: What did I forget to pack for Lisbon?
+    expected: [4-Archives/lisbon-weekend-2025/packing-list.md]
+    distractors: [4-Archives/japan-trip-2026/packing-list.md]
+    answer: Sunscreen.
+
+  - id: distractor-12
+    type: distractor
+    held_out: true
+    question: What start date did Orbital Pay propose in its first offer?
+    expected: [1-Projects/job-search-2026/offer-comparison-draft.md]
+    distractors:
+      - 1-Projects/job-search-2026/offer-comparison-final.md
+      - 1-Projects/job-search-2026/notice-period.md
+    answer: 5 January, later moved to 2 February.
+
+  - id: distractor-13
+    type: distractor
+    held_out: true
+    question: How much did I end up spending on the Japan trip?
+    expected: [4-Archives/japan-trip-2026/trip-recap.md]
+    distractors: [4-Archives/japan-trip-2026/budget.md]
+    answer: €4,110, a bit under the €4,270 budget.
+
+  - id: time-07
+    type: time_based
+    held_out: true
+    question: What did I capture yesterday?
+    plan: {date_from: 2026-11-19, date_to: 2026-11-19}
+    exhaustive: true
+    expected:
+      - 0-Inbox/2026-11-19-2158.md
+      - 1-Projects/halvard-waypoint/one-on-one-nadia-2026-11-19.md
+      - 1-Projects/job-search-2026/verdance-onsite.md
+
+  - id: time-08
+    type: time_based
+    held_out: true
+    question: What did I write down in August?
+    plan: {date_from: 2026-08-01, date_to: 2026-08-31}
+    exhaustive: true
+    expected:
+      - 0-Inbox/2026-08-05-2220.md
+      - 0-Inbox/2026-08-27-1900.md
+      - 2-Areas/cooking/lemon-tart.md
+      - 2-Areas/finances/subscriptions-audit.md
+      - 2-Areas/people/ines-birthday.md
+      - 3-Resources/books/four-thousand-weeks.md
+      - 3-Resources/engineering/postgres-skip-locked-queues.md
+      - 4-Archives/meetup-talk-2026/outline-v1.md
+
+  - id: time-09
+    type: time_based
+    held_out: true
+    question: How did the Waypoint cutover go in April?
+    plan: {search_text: cutover, date_from: 2026-04-01, date_to: 2026-04-30}
+    expected:
+      - 1-Projects/halvard-waypoint/cutover-retro.md
+    answer: >-
+      Finished on 21 April, two days late and with no duplicate dispatches, but the
+      legacy queue took six hours to drain and two carriers had undocumented rules.
+
+  - id: time-10
+    type: time_based
+    held_out: true
+    question: What did the physio tell me this month?
+    plan: {search_text: physio, date_from: 2026-11-01, date_to: 2026-11-20}
+    expected: [2-Areas/health/knee-physio-session-3.md]
+    answer: >-
+      Back to step-downs and decline squats three times a week, with no track
+      sessions for a month and easy runs only.
+
+  - id: list-07
+    type: list
+    held_out: true
+    question: List all my notes tagged decision.
+    plan: {tags: [decision]}
+    expected:
+      - 1-Projects/pantry-app/decision-auth.md
+      - 1-Projects/pantry-app/decision-database.md
+      - 1-Projects/pantry-app/pause.md
+      - 4-Archives/japan-trip-2026/rail-pass-decision.md
+
+  - id: list-08
+    type: list
+    held_out: true
+    question: Show all my travel notes.
+    plan: {tags: [travel]}
+    expected:
+      - 3-Resources/travel/japanese-phrases.md
+      - 4-Archives/japan-trip-2026/budget.md
+      - 4-Archives/japan-trip-2026/itinerary.md
+      - 4-Archives/japan-trip-2026/kyoto-ryokan-booking.md
+      - 4-Archives/japan-trip-2026/packing-list.md
+      - 4-Archives/japan-trip-2026/rail-pass-decision.md
+      - 4-Archives/japan-trip-2026/trip-recap.md
+      - 4-Archives/lisbon-weekend-2025/itinerary.md
+      - 4-Archives/lisbon-weekend-2025/packing-list.md
+
+  - id: list-09
+    type: list
+    held_out: true
+    question: Which of my notes are tagged meeting?
+    plan: {tags: [meeting]}
+    expected:
+      - 1-Projects/halvard-waypoint/cutover-retro.md
+      - 1-Projects/halvard-waypoint/kickoff-meeting.md
+      - 1-Projects/halvard-waypoint/one-on-one-nadia-2026-11-19.md
+      - 1-Projects/halvard-waypoint/team-meeting-2026-11-12.md
+      - 1-Projects/halvard-waypoint/vendor-demo-routelytics.md
+
+  - id: unanswerable-08
+    type: unanswerable
+    held_out: true
+    question: How much did Inès's ceramics course cost?
+    expected: []
+    note: The booking and the birthday note give the date and place, never a price.
+
+  - id: unanswerable-09
+    type: unanswerable
+    held_out: true
+    question: What salary did Nimbo Bank offer me?
+    expected: []
+    note: The notes say "good pay" and that the offer was declined, with no figure.
+
+  - id: unanswerable-10
+    type: unanswerable
+    held_out: true
+    question: What was Priya's finishing time in the Paris half-marathon?
+    expected: []
+    note: The recap has times for the owner and Hugo. Priya runs at lunchtime but is not in it.
+
+  - id: unanswerable-11
+    type: unanswerable
+    held_out: true
+    question: What was my ferritin level at the December recheck?
+    expected: []
+    note: The recheck is planned for December and "today" is in November. Only March is known.
+
+  - id: unanswerable-12
+    type: unanswerable
+    held_out: true
+    question: Which emission factor database does Verdance use?
+    expected: []
+    note: The onsite note mentions such a database being updated, but does not name it.
+
+  - id: unanswerable-13
+    type: unanswerable
+    held_out: true
+    question: What did I learn from Database Internals?
+    expected: []
+    note: The book is on the reading list under "Next", so there are no notes on it.

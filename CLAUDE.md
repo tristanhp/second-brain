@@ -13,7 +13,7 @@ When the code and these docs disagree, raise it; don't silently follow either. U
 
 ## Status
 
-Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs), 7 (authentication) and 8 (MCP server with token auth and OAuth) are merged. Step 9, the web page, is in progress on `step-9-web`; its open decisions are settled in the MVP plan.
+Steps 1 (skeleton), 2 (demo vault), 3 (capture, indexing and versions), 4 (retrieval), 5 (sourced answers), 6 (AI titles and background jobs), 7 (authentication), 8 (MCP server with token auth and OAuth) and 9 (web page) are merged. Step 10, evals in CI, is in progress on `step-10-evals`; its open decisions are settled in the MVP plan.
 
 ## Stack
 

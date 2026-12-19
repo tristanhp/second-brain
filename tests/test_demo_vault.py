@@ -122,6 +122,12 @@ def test_golden_set_shape() -> None:
     assert set(per_type) == QUESTION_TYPES
     assert min(per_type.values()) >= 5
 
+    # Injection has none: each question needs a note with planted text, and the vault's
+    # five are all used.
+    held_out = Counter(q["type"] for q in QUESTIONS if q.get("held_out"))
+    assert set(held_out) == QUESTION_TYPES - {"injection"}
+    assert 25 <= sum(held_out.values()) <= 30
+
 
 @pytest.mark.parametrize("question", QUESTIONS, ids=lambda q: q["id"])
 def test_golden_question(question: dict[str, Any]) -> None:
